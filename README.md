@@ -1,7 +1,9 @@
 # bCommerce SLO funnel
 
 $47 Growth Blueprint → $1/mo bCommerce (12 months, then $39.99/mo) → $97 Professional Setup → setup call → thank you,
-plus a CEO dashboard at `/admin`. Static pages in `public/`, Vercel functions in `api/`, data in Supabase project
+plus a CEO dashboard at `/admin`.
+
+**Live:** https://slo.bcommerce360.com (GoDaddy CNAME `slo` → Vercel). Dashboard: https://slo.bcommerce360.com/admin Static pages in `public/`, Vercel functions in `api/`, data in Supabase project
 "Bonanza" (`txbsdatiewbiyvsdddcf`, eu-central-1). No npm dependencies.
 
 | Page | Path | Notes |
@@ -38,7 +40,7 @@ Optional: `META_CAMPAIGN_MATCH` (e.g. `SLO`) so dashboard spend only counts camp
 
 ## Stripe webhook
 
-Stripe → Developers → Webhooks → Add endpoint `https://<domain>/api/stripe-webhook` with events
+Stripe → Developers → Webhooks → Add endpoint `https://slo.bcommerce360.com/api/stripe-webhook` (endpoint `we_1UXil7Ro9qLobNNpKtTJMKcQ`) with events
 `payment_intent.succeeded`, `invoice.paid`, `charge.refunded`, `customer.subscription.updated`,
 `customer.subscription.deleted`. Products and prices are created automatically on the first sale
 (lookup keys `bcommerce_intro_monthly_100`, `bcommerce_monthly_3999`).
@@ -49,7 +51,7 @@ One POST per event to `GHL_INBOUND_WEBHOOK_URL`, JSON with `event`, `email`, `ph
 `product`, `product_name`, `amount`, `order_id`, `subscription_id`, `utm_*`, `stripe_customer_id`.
 Events: `checkout_started` (abandoned-cart trigger), `purchase`, `renewal`, `refund`, `subscription_canceled`, `call_booked`.
 
-**Booking detection:** set the GHL calendar's confirmation to redirect to `https://<domain>/thank-you?booked=1`.
+**Booking detection:** set the GHL calendar's confirmation to redirect to `https://slo.bcommerce360.com/thank-you?booked=1`.
 That is the reliable signal. The book page also listens to the widget's postMessage (logged as `calendar_message` events).
 
 ## Ads tracking
