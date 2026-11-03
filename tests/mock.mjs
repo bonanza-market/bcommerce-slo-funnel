@@ -63,6 +63,11 @@ function stripe(method, path, form, key) {
     stripeState.subs[p.from_subscription].schedule = s.id; out = res(200, s);
   } else if (m(/^\/subscription_schedules\/(sub_sched_\d+)$/)) {
     stripeState.schedules[m(/^\/subscription_schedules\/(sub_sched_\d+)$/)[1]].update = p; out = res(200, {});
+  } else if (m(/^\/invoices\/(\w+)$/)) {
+    const iid = m(/^\/invoices\/(\w+)$/)[1];
+    out = res(200, stripeState.invoices?.[iid] || { id: iid });
+  } else if (m(/^\/charges\/(\w+)$/)) {
+    out = res(200, stripeState.charges?.[m(/^\/charges\/(\w+)$/)[1]] || {});
   } else out = res(404, { error: { message: `mock: no route ${method} ${path}` } });
   if (key) idem.set(key, out.clone());
   return out;

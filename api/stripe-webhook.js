@@ -24,7 +24,10 @@ const handlers = {
     await recordOrder({ id: pi.id, customerId: pi.customer, product, amountCents: pi.amount_received, livemode: pi.livemode });
   },
 
-  async 'invoice.paid'(inv) {
+  // Webhook payloads arrive in the endpoint's API version (newer versions moved invoice.subscription and
+  // charge.invoice), so invoices and charges are re-read with the pinned version before use.
+  async 'invoice.paid'(evInv) {
+    const inv = await stripe('GET', `/invoices/${evInv.id}`);
     if (!inv.subscription || !inv.amount_paid) return;
     const sub = await stripe('GET', `/subscriptions/${inv.subscription}`);
     if (sub.metadata?.product !== 'bcommerce') return;
@@ -35,7 +38,8 @@ const handlers = {
       amountCents: inv.amount_paid, subscriptionId: sub.id, livemode: inv.livemode });
   },
 
-  async 'charge.refunded'(charge) {
+  async 'charge.refunded'(evCharge) {
+    const charge = await stripe('GET', `/charges/${evCharge.id}`);
     const orderId = charge.invoice || charge.payment_intent;
     if (!orderId) return;
     const rows = await update('orders', `id=eq.${encodeURIComponent(orderId)}`, { refunded_cents: charge.amount_refunded });

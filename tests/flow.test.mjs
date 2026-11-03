@@ -88,9 +88,13 @@ test('bCommerce upsell: $1 subscription with a 12-month schedule then renewal pr
 
   // First-invoice webhook is a no-op; a renewal invoice is recorded as a renewal without CAPI.
   const sub = Object.values(stripeState.subs).at(-1);
-  await webhook(signed({ id: 'evt_2', type: 'invoice.paid', data: { object: { id: sub.latest_invoice.id, subscription: sub.id, customer: sub.customer, amount_paid: 100, billing_reason: 'subscription_create' } } }));
+  stripeState.invoices = {
+    [sub.latest_invoice.id]: { id: sub.latest_invoice.id, subscription: sub.id, customer: sub.customer, amount_paid: 100, billing_reason: 'subscription_create' },
+    in_renew: { id: 'in_renew', subscription: sub.id, customer: sub.customer, amount_paid: 100, billing_reason: 'subscription_cycle' } };
+  const newShape = (id) => ({ id, parent: { subscription_details: { subscription: sub.id } }, customer: sub.customer, amount_paid: 100 });
+  await webhook(signed({ id: 'evt_2', type: 'invoice.paid', data: { object: newShape(sub.latest_invoice.id) } }));
   const capiBefore = calls.capi.length;
-  await webhook(signed({ id: 'evt_3', type: 'invoice.paid', data: { object: { id: 'in_renew', subscription: sub.id, customer: sub.customer, amount_paid: 100, billing_reason: 'subscription_cycle' } } }));
+  await webhook(signed({ id: 'evt_3', type: 'invoice.paid', data: { object: newShape('in_renew') } }));
   assert.deepEqual(db.orders.map((o) => o.kind), ['initial', 'initial', 'renewal']);
   assert.equal(calls.capi.length, capiBefore);
   assert.equal(calls.ghl.at(-1).event, 'renewal');
@@ -147,7 +151,8 @@ test('webhook: bad signature rejected, duplicate event ignored, refund updates o
   const bad = new Request('https://x.test', { method: 'POST', body: '{}', headers: { 'stripe-signature': 't=1,v1=00' } });
   assert.equal((await webhook(bad)).status, 400);
   const { pi } = await buyBlueprint();
-  const ev = { id: 'evt_r', type: 'charge.refunded', data: { object: { payment_intent: pi.id, amount_refunded: 4700, refunded: true } } };
+  stripeState.charges = { ch_1: { id: 'ch_1', payment_intent: pi.id, invoice: null, amount_refunded: 4700, refunded: true } };
+  const ev = { id: 'evt_r', type: 'charge.refunded', data: { object: { id: 'ch_1', payment_intent: pi.id, amount_refunded: 4700, refunded: true } } };
   assert.equal((await webhook(signed(ev))).status, 200);
   assert.equal(db.orders[0].refunded_cents, 4700);
   assert.equal(calls.ghl.at(-1).event, 'refund');
