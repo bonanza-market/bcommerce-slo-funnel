@@ -7,10 +7,19 @@ const sha = (v) => createHash('sha256').update(v).digest('hex');
 const norm = (v) => (v === undefined || v === null ? '' : String(v).trim().toLowerCase());
 const h = (v) => (norm(v) ? sha(norm(v)) : undefined);
 // Meta's normalisation rules: phone = digits incl. country code; city = letters only; state/country = 2 letters; zip = US 5 digits.
+// Calling codes for countries likely to buy; a local number (leading 0, or 10-digit NANP) gets its code added.
+const CALLING = { us: '1', ca: '1', pk: '92', in: '91', gb: '44', au: '61', nz: '64', ae: '971', sa: '966', qa: '974',
+  de: '49', fr: '33', es: '34', it: '39', nl: '31', ie: '353', za: '27', ng: '234', ph: '63', mx: '52', br: '55' };
 const phoneDigits = (v, country) => {
-  let d = String(v || '').replace(/\D/g, '');
-  if (d.length === 10 && (!country || country === 'us' || country === 'ca')) d = '1' + d;
-  return d || undefined;
+  const raw = String(v || '').trim();
+  let d = raw.replace(/\D/g, '');
+  if (!d) return undefined;
+  if (raw.startsWith('+') || d.startsWith('00')) return d.replace(/^00/, '');
+  const cc = CALLING[country || 'us'];
+  if ((!country || cc === '1') && d.length === 10) return '1' + d;
+  if (cc && cc !== '1' && d.startsWith('0')) return cc + d.replace(/^0+/, '');
+  if (cc && cc !== '1' && !d.startsWith(cc) && d.length <= 10) return cc + d;
+  return d;
 };
 const cityNorm = (v) => norm(v).replace(/[^a-z]/g, '') || undefined;
 const regionNorm = (v) => { const r = norm(v).replace(/[^a-z]/g, ''); return r.length === 2 ? r : undefined; };

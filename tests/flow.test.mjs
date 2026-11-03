@@ -250,3 +250,14 @@ test('renewal schedule race: the loser adopts the schedule the other request cre
   const id = await ensureRenewalSchedule(stale);
   assert.equal(id, sub.schedule);
 });
+
+test('phone numbers become international digits using the visitor country', async () => {
+  const { createHash } = await import('node:crypto');
+  const sha = (v) => createHash('sha256').update(v).digest('hex');
+  const { userData } = await import('../api/_lib/meta.js');
+  assert.equal(userData({ phone: '03224078237', geo_country: 'PK' }).ph[0], sha('923224078237'));
+  assert.equal(userData({ phone: '+92 322 4078237', geo_country: 'US' }).ph[0], sha('923224078237'));
+  assert.equal(userData({ phone: '(415) 555-0100', geo_country: 'US' }).ph[0], sha('14155550100'));
+  assert.equal(userData({ phone: '07700 900123', geo_country: 'GB' }).ph[0], sha('447700900123'));
+  assert.equal(userData({ phone: '0044 7700 900123' }).ph[0], sha('447700900123'));
+});

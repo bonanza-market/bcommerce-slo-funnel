@@ -187,9 +187,10 @@
   function fail(msg) { F.busy(btn, false); F.showStatus(statusEl, 'bad', msg); F.track('payment_error', { message: String(msg).slice(0, 200) }); }
 
   // Finish the order: save the card for one-click upsells, record it, fire Purchase, go to step 2.
+  var contact = {};
   function complete(paymentIntentId) {
     return F.post('/api/checkout-complete', { paymentIntentId: paymentIntentId, sourceUrl: location.href }).then(function (r) {
-      F.setState({ token: r.token, am: r.am || {}, purchases: {}, declined: {} });
+      F.setState({ token: r.token, am: r.am || {}, contact: { name: contact.name, email: contact.email, phone: contact.phone }, purchases: {}, declined: {} });
       F.purchased('blueprint', r.orderId, r.value, 'Personalized Growth Blueprint');
       F.showStatus(statusEl, 'good', 'Payment received. Taking you to your next step…');
       location.href = '/bcommerce';
@@ -227,6 +228,7 @@
     if (fEmail.getAttribute('aria-invalid') === 'true') return F.showStatus(statusEl, 'bad', 'Please enter a valid email address.');
     if (!stripe || !elements) return F.showStatus(statusEl, 'bad', 'The payment form is still loading.');
 
+    contact = { name: name, email: email, phone: phone };
     statusEl.hidden = true; F.busy(btn, true, 'Processing securely');
     var eventId = 'ic-' + F.session;
     if (!started) { started = true; F.track('checkout_start'); F.pixel('track', 'InitiateCheckout', { value: 47, currency: 'USD', content_name: 'Personalized Growth Blueprint', content_ids: ['blueprint'], content_type: 'product', num_items: 1 }, { eventID: eventId }); }
