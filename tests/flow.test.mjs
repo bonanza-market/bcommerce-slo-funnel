@@ -239,3 +239,14 @@ test('bCommerce purchase also sends Subscribe', async () => {
   const r = await call(upsell, { token, offer: 'bcommerce', nonce: 'z' });
   assert.deepEqual(calls.capi.map((e) => [e.data[0].event_name, e.data[0].event_id]), [['Purchase', r.body.orderId], ['Subscribe', 'sub-' + r.body.orderId]]);
 });
+
+test('renewal schedule race: the loser adopts the schedule the other request created', async () => {
+  const { ensureRenewalSchedule } = await import('../api/_lib/subscription.js');
+  const { token } = await buyBlueprint();
+  await call(upsell, { token, offer: 'bcommerce', nonce: 'race' });
+  const sub = Object.values(stripeState.subs).at(-1);
+  const stale = { ...sub, schedule: null };                 // what the webhook saw before the schedule existed
+  stripeState.failNextSchedule = true;                      // Stripe answers idempotency_key_in_use
+  const id = await ensureRenewalSchedule(stale);
+  assert.equal(id, sub.schedule);
+});

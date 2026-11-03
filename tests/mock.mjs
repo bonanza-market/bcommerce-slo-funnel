@@ -58,6 +58,9 @@ function stripe(method, path, form, key) {
     const sub = stripeState.subs[m(/^\/subscriptions\/(sub_\d+)$/)[1]];
     if (method === 'DELETE') sub.status = 'canceled';
     out = res(200, sub);
+  } else if (method === 'POST' && path === '/subscription_schedules' && stripeState.failNextSchedule) {
+    stripeState.failNextSchedule = false;
+    return res(409, { error: { type: 'invalid_request_error', code: 'idempotency_key_in_use', message: 'in use' } });
   } else if (method === 'POST' && path === '/subscription_schedules') {
     const s = { id: id('sub_sched'), phases: [{ start_date: 1700000000 }] }; stripeState.schedules[s.id] = s;
     stripeState.subs[p.from_subscription].schedule = s.id; out = res(200, s);

@@ -10,10 +10,22 @@ export const renewalPrice = () => { const c = renewalCents(); return ensurePrice
   productName: 'bCommerce Platform', unitAmount: c, interval: 'month' }); };
 
 // Idempotent: does nothing if the subscription is already on a schedule.
+// The upsell request and the invoice.paid webhook can arrive together; whichever loses the race waits
+// briefly and adopts the schedule the other one created.
 export async function ensureRenewalSchedule(sub) {
   if (sub.schedule) return sub.schedule;
-  const schedule = await stripe('POST', '/subscription_schedules', { from_subscription: sub.id },
-    { idempotencyKey: `sched-${sub.id}` });
+  let schedule;
+  try {
+    schedule = await stripe('POST', '/subscription_schedules', { from_subscription: sub.id },
+      { idempotencyKey: `sched-${sub.id}` });
+  } catch (e) {
+    for (let i = 0; i < 4; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const fresh = await stripe('GET', `/subscriptions/${sub.id}`);
+      if (fresh.schedule) return fresh.schedule;
+    }
+    throw e;
+  }
   const intro = sub.items.data[0].price.id;
   await stripe('POST', `/subscription_schedules/${schedule.id}`, {
     end_behavior: 'release', proration_behavior: 'none',
