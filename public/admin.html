@@ -80,6 +80,8 @@ td.n,th.n{text-align:right}
 .bars .val small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
 .note{font-size:12.5px;color:var(--muted);margin-top:10px}
 .warnbox{border-left:3px solid var(--warning);padding:8px 12px;background:var(--surface);border-radius:6px;margin-bottom:12px;font-size:13px;color:var(--text-2)}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font:600 11.5px var(--body);background:var(--grid);color:var(--text-2);margin:0 4px 3px 0;white-space:nowrap}
+.pill.paid{background:var(--mint);color:#0b0b0b}
 .login{max-width:380px;margin:12vh auto;padding:28px}
 .login input{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font:500 15px var(--body);background:var(--surface-2);color:var(--text);margin:10px 0 12px}
 .err{color:var(--critical);font-size:13px;min-height:18px}
@@ -118,6 +120,17 @@ td.n,th.n{text-align:right}
   <div class="card verdict" id="verdict"></div>
 
   <div class="tiles" id="tiles"></div>
+
+  <section class="card" style="margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+      <div><h2>Signups</h2><p class="sub" id="peopleSub">Everyone who started checkout in this range, newest first.</p></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="search" id="peopleSearch" placeholder="Search name, email, phone" aria-label="Search signups" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:500 13px var(--body);min-width:210px">
+        <button class="btn" id="peopleCsv" type="button" style="padding:8px 12px;font-size:13px">Download CSV</button>
+      </div>
+    </div>
+    <div class="tablewrap" id="people"></div>
+  </section>
 
   <div class="grid2">
     <section class="card">
@@ -251,6 +264,8 @@ td.n,th.n{text-align:right}
     var m = derive(d);
     var w = [];
     if (d.meta && d.meta.error) w.push('Meta data unavailable: ' + d.meta.error);
+    if (d.meta && d.meta.match && !d.meta.error && !(d.meta.campaigns || []).some(function (c) { return c.included; }))
+      w.push('No Meta campaign with "' + d.meta.match + '" in its name has spent money in this range, so ad spend shows $0. Name the funnel campaign "Bcommerce SLO …".');
     if (d.meta && !d.meta.match) w.push('No campaign filter is set (META_CAMPAIGN_MATCH), so spend includes every campaign in the ad account, including ones that do not send traffic to this funnel.');
     $('warnings').innerHTML = w.map(function (t) { return '<div class="warnbox">' + esc(t) + '</div>'; }).join('');
 
@@ -264,13 +279,14 @@ td.n,th.n{text-align:right}
       ['Net revenue', usd(m.net), usd(m.initial) + ' new · ' + usd(m.renewal) + ' renewals · ' + usd(m.refunded) + ' refunded'],
       ['Liquidation', pct(liq), 'New-order revenue ÷ ad spend'],
       ['ROAS', isFinite(roas) ? roas.toFixed(2) + 'x' : '–', 'Net revenue ÷ ad spend'],
-      ['Cost per buyer', m.buyers ? usd(ratio(m.spend, m.buyers)) : '–', m.buyers + ' Blueprint buyers'],
+      ['Cost per buyer', m.buyers && m.spend ? usd(ratio(m.spend, m.buyers)) : '–', m.buyers + ' Blueprint buyers'],
       ['Avg. order value', m.buyers ? usd(ratio(m.initial, m.buyers), 2) : '–', 'New revenue per Blueprint buyer'],
       ['Profit after ads', usd(m.net - m.spend), 'Net revenue − ad spend'],
       ['Active subscribers', String(m.subs.active || 0), 'MRR ' + money(m.subs.mrr_cents || 0, 2) + ' · ' + (m.subs.canceled_in_range || 0) + ' canceled']
     ];
     $('tiles').innerHTML = tiles.map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
 
+    renderPeople(d.funnel.people || []);
     renderBars(m); renderChart(m.daily); renderDailyTable(m.daily); renderOffers(m); renderCampaigns(m, d.meta || {});
     $('rules').innerHTML = [
       'Front end ($47): <b>Kill or fix</b> when cost per buyer is above $' + RULES.frontEndPrice + ' on each of the last ' + RULES.killDays + ' days.',
@@ -279,6 +295,40 @@ td.n,th.n{text-align:right}
       'Campaigns: <b>Kill</b> after $' + RULES.campaignKillSpend + ' spend with zero buyers; <b>Scale</b> when the campaign liquidates ≥ 100%.',
       'Liquidation uses money from new orders only (Blueprint + first bCommerce month + Setup, minus refunds). Renewals are shown separately because ads did not buy them this period.'
     ].map(function (t) { return '<li>' + t + '</li>'; }).join('');
+  }
+
+  var people = [];
+  var PRODUCT = { blueprint: '$47 Blueprint', bcommerce: '$1 bCommerce', setup: '$97 Setup' };
+  function renderPeople(list) {
+    people = list;
+    var q = ($('peopleSearch').value || '').toLowerCase();
+    var rows = list.filter(function (p) { return !q || [p.name, p.email, p.phone].join(' ').toLowerCase().indexOf(q) > -1; });
+    var paid = list.filter(function (p) { return p.paid_cents > 0; }).length;
+    $('peopleSub').textContent = list.length + ' signups in this range · ' + paid + ' paid · ' + (list.length - paid) + ' started checkout but did not pay.';
+    if (!rows.length) { $('people').innerHTML = '<p class="note">' + (list.length ? 'No match for that search.' : 'No signups in this range yet.') + '</p>'; return; }
+    var fmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    $('people').innerHTML = '<table><thead><tr><th>When (LA)</th><th>Name</th><th>Email</th><th>Phone</th><th>Bought</th><th class="n">Paid</th><th>Call</th><th>Campaign</th><th>Location</th></tr></thead><tbody>' +
+      rows.map(function (p) {
+        var bought = p.products.length ? p.products.map(function (k) { return '<span class="pill paid">' + esc(PRODUCT[k] || k) + '</span>'; }).join('') : '<span class="pill">Abandoned checkout</span>';
+        if (p.refunded) bought += '<span class="pill">Refunded</span>';
+        if (p.subscription && p.subscription !== 'active') bought += '<span class="pill">Sub ' + esc(p.subscription) + '</span>';
+        return '<tr><td style="white-space:nowrap">' + esc(fmt.format(new Date(p.created_at))) + '</td><td><b>' + esc(p.name || '–') + '</b></td><td>' +
+          (p.email ? '<a href="mailto:' + esc(p.email) + '" style="color:inherit">' + esc(p.email) + '</a>' : '–') + '</td><td style="white-space:nowrap">' + esc(p.phone || '–') +
+          '</td><td>' + bought + '</td><td class="n">' + usd(p.paid_cents / 100) + '</td><td>' + (p.booked ? '✓ Booked' : (p.products.indexOf('setup') > -1 ? 'Not yet' : '–')) +
+          '</td><td>' + esc(p.utm_campaign || (p.utm_source ? p.utm_source : 'direct')) + '</td><td>' + esc([p.city, p.region, p.country].filter(Boolean).join(', ') || '–') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function downloadCsv() {
+    var cols = ['created_at', 'name', 'email', 'phone', 'products', 'paid', 'subscription', 'booked', 'utm_source', 'utm_campaign', 'utm_content', 'city', 'region', 'country'];
+    var cell = function (v) { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = [cols.join(',')].concat(people.map(function (p) {
+      return [p.created_at, p.name, p.email, p.phone, p.products.join(' + '), (p.paid_cents / 100).toFixed(2), p.subscription || '', p.booked ? 'yes' : 'no',
+        p.utm_source, p.utm_campaign, p.utm_content, p.city, p.region, p.country].map(cell).join(',');
+    }));
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = 'signups-' + $('since').value + '-to-' + $('until').value + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
   }
 
   function renderBars(m) {
@@ -398,6 +448,8 @@ td.n,th.n{text-align:right}
     b.addEventListener('click', function () { lastRange = b.dataset.range; var r = rangeFor(lastRange); load(r[0], r[1]).catch(onErr); });
   });
   $('apply').addEventListener('click', function () { lastRange = 'custom'; load($('since').value, $('until').value).catch(onErr); });
+  $('peopleSearch').addEventListener('input', function () { renderPeople(people); });
+  $('peopleCsv').addEventListener('click', downloadCsv);
   $('toggleTable').addEventListener('click', function () { var t = $('dailyTable'); t.hidden = !t.hidden; this.textContent = t.hidden ? 'Show as table' : 'Hide table'; });
   if (key) start();
 })();

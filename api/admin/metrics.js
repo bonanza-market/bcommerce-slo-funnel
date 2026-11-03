@@ -41,5 +41,6 @@ export const GET = handler(async (request) => {
     rpc('funnel_metrics', { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString() }),
     metaInsights(since, until),
   ]);
+  if (!funnel.people) funnel.people = await rpc('funnel_people', { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_limit: 500 });
   return json({ since, until, timezone: TZ, funnel, meta, renewalCents: renewalCents() });
 });

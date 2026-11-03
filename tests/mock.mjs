@@ -86,6 +86,7 @@ function filterRows(rows, qs) {
 
 function postgrest(method, url, body, prefer = '') {
   const path = url.pathname.replace('/rest/v1/', '');
+  if (path === 'rpc/funnel_people') return res(200, []);
   if (path === 'rpc/funnel_metrics') return res(200, { steps: {}, products: {}, daily: [], campaigns: [], bookings: db.bookings.length, subscriptions: {} });
   const table = db[path];
   if (!table) return res(404, { message: 'no table ' + path });
