@@ -7,7 +7,6 @@ const { POST: checkout } = await import('../api/checkout.js');
 const { POST: complete } = await import('../api/checkout-complete.js');
 const { POST: upsell } = await import('../api/upsell.js');
 const { POST: webhook } = await import('../api/stripe-webhook.js');
-const { POST: booked } = await import('../api/booked.js');
 const { POST: track } = await import('../api/track.js');
 const { GET: metrics, zonedMidnight } = await import('../api/admin/metrics.js');
 const { signToken } = await import('../api/_lib/token.js');
@@ -100,11 +99,11 @@ test('bCommerce upsell: $1 subscription with a 12-month schedule then renewal pr
   assert.equal(calls.ghl.at(-1).event, 'renewal');
 });
 
-test('setup upsell charges $97 off-session once', async () => {
+test('setup upsell charges $297 off-session once', async () => {
   const { token } = await buyBlueprint();
   const r = await call(upsell, { token, offer: 'setup', nonce: 'n1' });
   assert.equal(r.status, 200);
-  assert.equal(r.body.value, 97);
+  assert.equal(r.body.value, 297);
   assert.equal((await call(upsell, { token, offer: 'setup', nonce: 'n2' })).body.already, true);
   assert.equal(db.orders.filter((o) => o.product === 'setup').length, 1);
 });
@@ -170,14 +169,6 @@ test('subscription cancel signals GHL', async () => {
   assert.equal(calls.ghl.at(-1).event, 'subscription_canceled');
 });
 
-test('booking counts once per session and sends Schedule + call_booked', async () => {
-  const { token } = await buyBlueprint();
-  await call(booked, { session: 's1', token });
-  await call(booked, { session: 's1', token });
-  assert.equal(db.bookings.length, 1);
-  assert.equal(calls.capi.at(-1).data[0].event_name, 'Schedule');
-  assert.equal(calls.ghl.at(-1).event, 'call_booked');
-});
 
 test('track accepts known events only', async () => {
   assert.equal((await call(track, { session: 's', step: 'blueprint', name: 'page_view', attribution: { utm_campaign: 'x' } })).status, 200);

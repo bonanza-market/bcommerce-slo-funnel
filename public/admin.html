@@ -303,7 +303,7 @@ td.n,th.n{text-align:right}
   }
 
   var people = [];
-  var PRODUCT = { blueprint: '$47 Blueprint', bcommerce: '$1 bCommerce', setup: '$97 Setup' };
+  var PRODUCT = { blueprint: '$47 Blueprint', bcommerce: '$1 bCommerce', setup: '$297 Setup' };
   function renderPeople(list) {
     people = list;
     var q = ($('peopleSearch').value || '').toLowerCase();
@@ -312,22 +312,22 @@ td.n,th.n{text-align:right}
     $('peopleSub').textContent = list.length + ' signups in this range · ' + paid + ' paid · ' + (list.length - paid) + ' started checkout but did not pay.';
     if (!rows.length) { $('people').innerHTML = '<p class="note">' + (list.length ? 'No match for that search.' : 'No signups in this range yet.') + '</p>'; return; }
     var fmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    $('people').innerHTML = '<table><thead><tr><th>When (LA)</th><th>Name</th><th>Email</th><th>Phone</th><th>Bought</th><th class="n">Paid</th><th>Call</th><th>Campaign</th><th>Location</th></tr></thead><tbody>' +
+    $('people').innerHTML = '<table><thead><tr><th>When (LA)</th><th>Name</th><th>Email</th><th>Phone</th><th>Bought</th><th class="n">Paid</th><th>Campaign</th><th>Location</th></tr></thead><tbody>' +
       rows.map(function (p) {
         var bought = p.products.length ? p.products.map(function (k) { return '<span class="pill paid">' + esc(PRODUCT[k] || k) + '</span>'; }).join('') : '<span class="pill">Abandoned checkout</span>';
         if (p.refunded) bought += '<span class="pill">Refunded</span>';
         if (p.subscription && p.subscription !== 'active') bought += '<span class="pill">Sub ' + esc(p.subscription) + '</span>';
         return '<tr><td style="white-space:nowrap">' + esc(fmt.format(new Date(p.created_at))) + '</td><td><b>' + esc(p.name || '–') + '</b></td><td>' +
           (p.email ? '<a href="mailto:' + esc(p.email) + '" style="color:inherit">' + esc(p.email) + '</a>' : '–') + '</td><td style="white-space:nowrap">' + esc(p.phone || '–') +
-          '</td><td>' + bought + '</td><td class="n">' + usd(p.paid_cents / 100) + '</td><td>' + (p.booked ? '✓ Booked' : (p.products.indexOf('setup') > -1 ? 'Not yet' : '–')) +
+          '</td><td>' + bought + '</td><td class="n">' + usd(p.paid_cents / 100) +
           '</td><td>' + esc(p.utm_campaign || (p.utm_source ? p.utm_source : 'direct')) + '</td><td>' + esc([p.city, p.region, p.country].filter(Boolean).join(', ') || '–') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
   function downloadCsv() {
-    var cols = ['created_at', 'name', 'email', 'phone', 'products', 'paid', 'subscription', 'booked', 'utm_source', 'utm_campaign', 'utm_content', 'city', 'region', 'country'];
+    var cols = ['created_at', 'name', 'email', 'phone', 'products', 'paid', 'subscription', 'utm_source', 'utm_campaign', 'utm_content', 'city', 'region', 'country'];
     var cell = function (v) { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var lines = [cols.join(',')].concat(people.map(function (p) {
-      return [p.created_at, p.name, p.email, p.phone, p.products.join(' + '), (p.paid_cents / 100).toFixed(2), p.subscription || '', p.booked ? 'yes' : 'no',
+      return [p.created_at, p.name, p.email, p.phone, p.products.join(' + '), (p.paid_cents / 100).toFixed(2), p.subscription || '',
         p.utm_source, p.utm_campaign, p.utm_content, p.city, p.region, p.country].map(cell).join(',');
     }));
     var a = document.createElement('a');
@@ -339,7 +339,7 @@ td.n,th.n{text-align:right}
   function renderBars(m) {
     var rows = [
       ['Blueprint visitors', m.visitors], ['Started checkout', m.checkouts], ['Bought $47 Blueprint', m.buyers],
-      ['Took $1 bCommerce', m.bcBuyers], ['Took $97 Setup', m.suBuyers], ['Booked a call', m.bookings]
+      ['Took $1 bCommerce', m.bcBuyers], ['Took $297 Setup', m.suBuyers]
     ];
     var max = Math.max(1, rows[0][1]);
     $('bars').innerHTML = rows.map(function (r, i) {
@@ -355,8 +355,7 @@ td.n,th.n{text-align:right}
     var rows = [
       ['$47 Growth Blueprint', m.visitors, m.buyers, ratio(m.buyers, m.visitors), rev('blueprint'), fe],
       ['$1/mo bCommerce', m.bcViews, m.bcBuyers, ratio(m.bcBuyers, m.bcViews), rev('bcommerce'), bc],
-      ['$97 Professional Setup', m.suViews, m.suBuyers, ratio(m.suBuyers, m.suViews), rev('setup'), su],
-      ['Setup call booking', m.bookViews, m.bookings, ratio(m.bookings, m.bookViews), 0, m.bookViews < 10 ? ['neutral', 'Collecting data', ''] : (m.bookings / m.bookViews < 0.5 ? ['warning', 'Watch', 'Fewer than half of Setup buyers booked.'] : ['good', 'Keep', ''])]
+      ['$297 Professional Setup', m.suViews, m.suBuyers, ratio(m.suBuyers, m.suViews), rev('setup'), su]
     ];
     $('offers').innerHTML = '<table><thead><tr><th>Offer</th><th class="n">Viewers</th><th class="n">Buyers</th><th class="n">Conversion / take</th><th class="n">Revenue</th><th class="n">Per viewer</th><th>Verdict</th></tr></thead><tbody>' +
       rows.map(function (r) {
@@ -377,7 +376,7 @@ td.n,th.n{text-align:right}
     rows.sort(function (a, b) { return b.spend - a.spend || b.net - a.net; });
     $('campSub').textContent = 'Meta spend joined to funnel orders by utm_campaign (campaign ID or name).' + (meta.match ? ' Showing campaigns whose name contains "' + meta.match + '".' : '');
     if (!rows.length) { $('campaigns').innerHTML = '<p class="note">No campaign data in this range.</p>'; return; }
-    $('campaigns').innerHTML = '<table><thead><tr><th>Campaign</th><th class="n">Spend</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">Visitors</th><th class="n">$47</th><th class="n">$1</th><th class="n">$97</th><th class="n">Cost / buyer</th><th class="n">Revenue</th><th class="n">Liquidation</th><th>Verdict</th></tr></thead><tbody>' +
+    $('campaigns').innerHTML = '<table><thead><tr><th>Campaign</th><th class="n">Spend</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">Visitors</th><th class="n">$47</th><th class="n">$1</th><th class="n">$297</th><th class="n">Cost / buyer</th><th class="n">Revenue</th><th class="n">Liquidation</th><th>Verdict</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var liq = ratio(r.net, r.spend), v;
         if (!r.meta) v = ['neutral', 'Not from Meta', 'Organic, untagged or another source.'];

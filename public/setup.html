@@ -40,12 +40,12 @@
           <li><i class="ck"></i><span>Core order workflow tested before handoff</span></li>
           <li><i class="ck"></i><span>Launch checklist and next-step handoff</span></li>
         </ul>
-        <div class="price"><b>$97</b><span>One-time payment<br>Charged to the card you just used</span></div>
+        <div class="price"><b>$297</b><span>One-time payment<br>Charged to the card you just used</span></div>
         <div data-buy>
-          <button type="button" class="cta" data-act="accept"><span class="lbl">Yes, Set It Up for Me: $97</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+          <button type="button" class="cta" data-act="accept"><span class="lbl">Yes, Set It Up for Me: $297</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
           <p class="status" role="status" hidden></p>
         </div>
-        <p class="fine">One click. No new card form. Includes a complimentary setup call.</p>
+        <p class="fine">One click. No new card form.</p>
         <button type="button" class="decline" data-act="decline">No thanks, I'll configure bCommerce myself.</button>
       </aside>
     </div>
@@ -67,24 +67,24 @@
 <section class="sec dark">
   <div class="wrap">
     <div class="points">
-      <div><b>$97 One-Time</b><span>Professional core setup</span></div>
+      <div><b>$297 One-Time</b><span>Professional core setup</span></div>
       <div><b>Built From Your Blueprint</b><span>Configured around your approved priorities</span></div>
       <div><b>Tested Before Handoff</b><span>The core workflow is checked before completion</span></div>
     </div>
     <div class="closer">
       <div data-buy>
-        <button type="button" class="cta" data-act="accept"><span class="lbl">Yes, Set It Up for Me: $97</span></button>
+        <button type="button" class="cta" data-act="accept"><span class="lbl">Yes, Set It Up for Me: $297</span></button>
         <p class="status" role="status" hidden></p>
       </div>
       <button type="button" class="decline" data-act="decline" style="color:#AEB7B2">No thanks, I'll configure bCommerce myself.</button>
     </div>
-    <p class="legal" style="color:#AEB7B2">Professional Setup is a one-time $97 payment. After purchase you'll book a complimentary call to map the setup with our team.</p>
+    <p class="legal" style="color:#AEB7B2">Professional Setup is a one-time $297 payment.</p>
   </div>
 </section>
 
 <footer class="foot"><img src="/assets/logo-white.png" alt="bCommerce360" width="800" height="158" class="foot-logo"><br>Sell everywhere. Operate from one place.<br>Questions? <a href="mailto:quincy@bonanza.com">quincy@bonanza.com</a></footer>
 
-<div class="sticky" id="sticky" aria-hidden="true"><span>Professional Setup<small>$97 one time · one click</small></span><a class="cta" href="#offer" tabindex="-1">Add it</a></div>
+<div class="sticky" id="sticky" aria-hidden="true"><span>Professional Setup<small>$297 one time · one click</small></span><a class="cta" href="#offer" tabindex="-1">Add it</a></div>
 
 <script src="/assets/funnel.js"></script>
 <script>
@@ -92,8 +92,8 @@
   if (!window.Funnel) return;
   window.Funnel.wireUpsell('setup', {
     name: 'bCommerce Professional Setup',
-    success: 'Setup is booked in. Next: pick a time for your setup call…',
-    next: function (accepted) { return accepted ? '/book' : '/thank-you'; }
+    success: 'Professional Setup is added to your order…',
+    next: function () { return '/thank-you'; }
   });
 })();
 </script>

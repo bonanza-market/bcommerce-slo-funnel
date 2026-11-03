@@ -1,6 +1,6 @@
 # bCommerce SLO funnel
 
-$47 Growth Blueprint → $1/mo bCommerce (12 months, then $39.99/mo) → $97 Professional Setup → setup call → thank you,
+$47 Growth Blueprint → $1/mo bCommerce (12 months, then $39.99/mo) → $297 Professional Setup → thank you,
 plus a CEO dashboard at `/admin`.
 
 **Live:** https://slo.bcommerce360.com (GoDaddy CNAME `slo` → Vercel). Dashboard: https://slo.bcommerce360.com/admin Static pages in `public/`, Vercel functions in `api/`, data in Supabase project
@@ -10,8 +10,7 @@ plus a CEO dashboard at `/admin`.
 |---|---|---|
 | $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells |
 | $1 bCommerce | `/bcommerce` | Decline skips Setup and goes to `/thank-you` |
-| $97 Setup | `/setup` | Accept → `/book`, decline → `/thank-you` |
-| Book call | `/book` | GHL calendar `u4MrYq8rxsSPfMie165O` |
+| $297 Setup | `/setup` | Accept or decline → `/thank-you` |
 | Thank you | `/thank-you` | Shows what was bought |
 | Dashboard | `/admin` | Password = `ADMIN_PASSWORD` |
 
@@ -49,10 +48,8 @@ Stripe → Developers → Webhooks → Add endpoint `https://slo.bcommerce360.co
 
 One POST per event to `GHL_INBOUND_WEBHOOK_URL`, JSON with `event`, `email`, `phone`, `first_name`, `last_name`,
 `product`, `product_name`, `amount`, `order_id`, `subscription_id`, `utm_*`, `stripe_customer_id`.
-Events: `checkout_started` (abandoned-cart trigger), `purchase`, `renewal`, `refund`, `subscription_canceled`, `call_booked`.
+Events: `checkout_started` (abandoned-cart trigger), `purchase`, `renewal`, `refund`, `subscription_canceled`.
 
-**Booking detection:** set the GHL calendar's confirmation to redirect to `https://slo.bcommerce360.com/thank-you?booked=1`.
-That is the reliable signal. The book page also listens to the widget's postMessage (logged as `calendar_message` events).
 
 ## Ads tracking
 
@@ -64,11 +61,10 @@ Pixel + Conversions API, every event sent from both browser and server with the 
 | Event | When | event_id |
 |---|---|---|
 | PageView | every page | `pv-<page id>` |
-| ViewContent | $47 / $1 / $97 pages | `vc-<page id>` |
+| ViewContent | $47 / $1 / $297 pages | `vc-<page id>` |
 | InitiateCheckout | first checkout submit | `ic-<session>` |
 | Purchase | each paid offer | Stripe order id |
 | Subscribe | $1 bCommerce | `sub-<order id>` |
-| Schedule | setup call booked | `book-<session>` |
 
 Match data on server events: hashed email, phone (E.164 digits), first/last name, city, state, zip, country
 (from Vercel IP geo), external_id (visitor id + Stripe customer), fbp, fbc (from fbclid), IP, user agent.

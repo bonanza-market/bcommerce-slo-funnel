@@ -7,8 +7,8 @@ import { verifyToken } from './_lib/token.js';
 import { ensureCustomer } from './_lib/record.js';
 import { OFFERS } from './_lib/offers.js';
 
-const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'book', 'thank-you']);
-const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error', 'calendar_message']);
+const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'thank-you']);
+const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error']);
 
 export const POST = handler(async (request) => {
   const b = await readJson(request, 8_000);

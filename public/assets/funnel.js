@@ -33,7 +33,7 @@
   // ---- Meta Pixel ----
   function pixel() { if (window.fbq) window.fbq.apply(null, arguments); }
   var PAGE_ID = uid();
-  var OFFER_INFO = { blueprint: ['Personalized Growth Blueprint', 47], bcommerce: ['bCommerce Platform', 1], setup: ['bCommerce Professional Setup', 97] };
+  var OFFER_INFO = { blueprint: ['Personalized Growth Blueprint', 47], bcommerce: ['bCommerce Platform', 1], setup: ['bCommerce Professional Setup', 297] };
   configP.then(function (cfg) {
     if (!cfg.pixelId) return;
     /* eslint-disable */

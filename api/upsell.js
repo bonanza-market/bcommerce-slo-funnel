@@ -1,6 +1,6 @@
 // One-click upsells, charged to the card saved at checkout.
 //   offer=bcommerce -> subscription ($1/mo x 12, then renewal)
-//   offer=setup     -> one-time $97
+//   offer=setup     -> one-time $297
 // If the bank asks for 3-D Secure, the browser finishes it and calls back with `confirm`.
 import { json, handler, readJson, str, HttpError } from './_lib/util.js';
 import { stripe, StripeError } from './_lib/stripe.js';

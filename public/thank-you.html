@@ -20,7 +20,6 @@
     <h1>You're In.</h1>
     <p class="sub">Your order is confirmed. Your receipt, access details and next steps are on their way to your inbox.</p>
     <ul class="bought" id="bought" hidden></ul>
-    <p class="vnote" id="booked-note" hidden>Your setup call is booked. Check your inbox for the calendar invite.</p>
   </div>
 </header>
 
@@ -52,7 +51,6 @@
   <div class="read center">
     <h2 class="h2">You Purchased <em>Professional Setup</em></h2>
     <p class="lead" style="color:#D6DDD9">Don't start moving every system or changing every setting yourself. Complete your Professional Setup intake first. Our team will review your current operation, confirm the setup scope and set the right order for configuring your bCommerce foundation.</p>
-    <p class="center" style="margin-top:22px"><a class="cta" href="/book" style="width:auto;display:inline-flex;padding:14px 26px" id="book-link">Book my setup call</a></p>
   </div>
 </section>
 
@@ -71,7 +69,7 @@
   if (!window.Funnel) return;
   var F = window.Funnel, st = F.state(), p = st.purchases || {};
   var names = { blueprint: 'Personalized Growth Blueprint', bcommerce: 'bCommerce Platform', setup: 'Professional Setup' };
-  var prices = { blueprint: '$47', bcommerce: '$1/mo', setup: '$97' };
+  var prices = { blueprint: '$47', bcommerce: '$1/mo', setup: '$297' };
   var list = document.getElementById('bought');
   ['blueprint', 'bcommerce', 'setup'].forEach(function (k) {
     if (!p[k]) return;
@@ -81,13 +79,6 @@
   });
   document.querySelectorAll('[data-if]').forEach(function (el) { var on = !!p[el.dataset.if]; el.hidden = !on; if (!on && el.tagName === 'LI') el.remove(); });
 
-  // GHL calendar can redirect here after booking: set its confirmation redirect to /thank-you?booked=1
-  if (new URLSearchParams(location.search).get('booked') === '1' && !st.booked) {
-    F.pixel('track', 'Schedule', {}, { eventID: 'book-' + F.session });
-    F.post('/api/booked', { session: F.session, token: st.token, sourceUrl: location.href, source: 'ghl-redirect' }).catch(function () {});
-    F.setState({ booked: true }); st.booked = true;
-  }
-  if (st.booked) { document.getElementById('booked-note').hidden = false; var bl = document.getElementById('book-link'); if (bl) bl.parentNode.hidden = true; }
 })();
 </script>
 </body>
