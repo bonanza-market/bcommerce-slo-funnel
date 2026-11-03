@@ -1,0 +1,25 @@
+// Local preview that mimics Vercel: static files from public/ with clean URLs, /api/* from api/.
+// Run with MOCK=1 to use the in-memory fakes instead of real Stripe/Supabase.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+if (process.env.MOCK) await import('./mock.mjs');
+const root = new URL('..', import.meta.url).pathname;
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png' };
+createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    if (url.pathname === '/') { res.writeHead(302, { location: '/blueprint' }); return res.end(); }
+    if (url.pathname.startsWith('/api/')) {
+      const mod = await import(join(root, url.pathname + '.js'));
+      const fn = mod[req.method]; if (!fn) { res.writeHead(405); return res.end(); }
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const r = await fn(new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }));
+      res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer()));
+    }
+    let p = normalize(url.pathname).replace(/^(\.\.[/\\])+/, '');
+    if (!extname(p)) p += '.html';
+    const body = await readFile(join(root, 'public', p));
+    res.writeHead(200, { 'content-type': types[extname(p)] || 'application/octet-stream' }); res.end(body);
+  } catch (e) { res.writeHead(e.code === 'ENOENT' ? 404 : 500); res.end(String(e.message)); }
+}).listen(process.env.PORT || 4321, () => console.log('http://localhost:' + (process.env.PORT || 4321)));

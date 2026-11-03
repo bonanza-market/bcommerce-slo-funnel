@@ -1,0 +1,191 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { db, calls, stripeState, reset } from './mock.mjs';
+
+const { POST: checkout } = await import('../api/checkout.js');
+const { POST: complete } = await import('../api/checkout-complete.js');
+const { POST: upsell } = await import('../api/upsell.js');
+const { POST: webhook } = await import('../api/stripe-webhook.js');
+const { POST: booked } = await import('../api/booked.js');
+const { POST: track } = await import('../api/track.js');
+const { GET: metrics, zonedMidnight } = await import('../api/admin/metrics.js');
+const { signToken } = await import('../api/_lib/token.js');
+
+const req = (body, headers = {}) => new Request('https://x.test/api', { method: 'POST', body: JSON.stringify(body),
+  headers: { 'content-type': 'application/json', 'user-agent': 'test', 'x-forwarded-for': '1.2.3.4', ...headers } });
+const call = async (fn, body, headers) => { const r = await fn(req(body, headers)); return { status: r.status, body: await r.json() }; };
+
+// Simulates the browser: checkout, Stripe.js confirming the card, then checkout-complete.
+async function buyBlueprint(pm = 'pm_card', session = 's1') {
+  const c = await call(checkout, { session, name: 'Ada Lovelace', email: 'ADA@example.com', phone: '+1 555 0100',
+    attribution: { utm_campaign: '120255994876900583', utm_source: 'facebook' }, fbp: 'fb.1.1.1', eventId: 'ic-' + session });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const pi = stripeState.pis[c.body.paymentIntentId];
+  pi.status = 'succeeded'; pi.amount_received = pi.amount; pi.payment_method = pm;
+  const done = await call(complete, { paymentIntentId: pi.id });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  return { pi, token: done.body.token, customerId: pi.customer };
+}
+
+function signed(event) {
+  const raw = JSON.stringify(event), t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac('sha256', 'whsec_test').update(`${t}.${raw}`).digest('hex');
+  return new Request('https://x.test/api/stripe-webhook', { method: 'POST', body: raw, headers: { 'stripe-signature': `t=${t},v1=${v1}` } });
+}
+
+beforeEach(reset);
+
+test('blueprint checkout saves the card, records one order, fires CAPI + GHL once', async () => {
+  const { pi, customerId } = await buyBlueprint();
+  const piCall = calls.stripe.find((c) => c.path === '/payment_intents');
+  assert.equal(piCall.p.amount, '4700');
+  assert.equal(piCall.p.setup_future_usage, 'off_session');
+  assert.equal(stripeState.customers[customerId].invoice_settings.default_payment_method, 'pm_card');
+  assert.equal(db.customers[0].email, 'ada@example.com');
+  assert.equal(db.customers[0].utm_campaign, '120255994876900583');
+  assert.deepEqual(db.orders.map((o) => [o.product, o.amount_cents]), [['blueprint', 4700]]);
+  assert.deepEqual(calls.capi.map((c) => c.data[0].event_name), ['InitiateCheckout', 'Purchase']);
+  assert.equal(calls.capi[1].data[0].event_id, pi.id);
+  assert.match(calls.capi[1].data[0].user_data.em[0], /^[a-f0-9]{64}$/);
+  assert.deepEqual(calls.ghl.map((g) => g.event), ['checkout_started', 'purchase']);
+
+  // The webhook for the same payment must not double count.
+  const r = await webhook(signed({ id: 'evt_1', type: 'payment_intent.succeeded', data: { object: pi } }));
+  assert.equal(r.status, 200);
+  assert.equal(db.orders.length, 1);
+  assert.equal(calls.ghl.filter((g) => g.event === 'purchase').length, 1);
+});
+
+test('checkout validates input', async () => {
+  assert.equal((await call(checkout, { session: 's', name: 'A', email: 'nope' })).status, 400);
+  assert.equal((await call(checkout, { session: 's', name: '', email: 'a@b.co' })).status, 400);
+});
+
+test('checkout-complete refuses unpaid or foreign payments', async () => {
+  const c = await call(checkout, { session: 's2', name: 'B', email: 'b@example.com' });
+  assert.equal((await call(complete, { paymentIntentId: c.body.paymentIntentId })).status, 402);
+  assert.equal((await call(complete, { paymentIntentId: 'cus_1' })).status, 400);
+});
+
+test('bCommerce upsell: $1 subscription with a 12-month schedule then renewal price', async () => {
+  const { token } = await buyBlueprint();
+  const r = await call(upsell, { token, offer: 'bcommerce', nonce: 'n1' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.value, 1);
+  const sched = Object.values(stripeState.schedules).at(-1);
+  assert.equal(sched.update['phases[0][iterations]'], '12');
+  const renewal = stripeState.prices.find((p) => p.id === sched.update['phases[1][items][0][price]']);
+  assert.equal(renewal.unit_amount, 3999);
+  assert.equal(db.subscriptions[0].status, 'active');
+  assert.deepEqual(db.orders.map((o) => o.product), ['blueprint', 'bcommerce']);
+
+  // Pressing again (or a page refresh) does not create a second subscription.
+  const again = await call(upsell, { token, offer: 'bcommerce', nonce: 'n2' });
+  assert.equal(again.body.already, true);
+  assert.equal(Object.values(stripeState.subs).filter((x) => x.customer === db.customers[0].id).length, 1);
+
+  // First-invoice webhook is a no-op; a renewal invoice is recorded as a renewal without CAPI.
+  const sub = Object.values(stripeState.subs).at(-1);
+  await webhook(signed({ id: 'evt_2', type: 'invoice.paid', data: { object: { id: sub.latest_invoice.id, subscription: sub.id, customer: sub.customer, amount_paid: 100, billing_reason: 'subscription_create' } } }));
+  const capiBefore = calls.capi.length;
+  await webhook(signed({ id: 'evt_3', type: 'invoice.paid', data: { object: { id: 'in_renew', subscription: sub.id, customer: sub.customer, amount_paid: 100, billing_reason: 'subscription_cycle' } } }));
+  assert.deepEqual(db.orders.map((o) => o.kind), ['initial', 'initial', 'renewal']);
+  assert.equal(calls.capi.length, capiBefore);
+  assert.equal(calls.ghl.at(-1).event, 'renewal');
+});
+
+test('setup upsell charges $97 off-session once', async () => {
+  const { token } = await buyBlueprint();
+  const r = await call(upsell, { token, offer: 'setup', nonce: 'n1' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.value, 97);
+  assert.equal((await call(upsell, { token, offer: 'setup', nonce: 'n2' })).body.already, true);
+  assert.equal(db.orders.filter((o) => o.product === 'setup').length, 1);
+});
+
+test('declined upsell card returns 402 and leaves no order or live subscription', async () => {
+  const { token } = await buyBlueprint('pm_decline');
+  const s = await call(upsell, { token, offer: 'setup', nonce: 'n' });
+  assert.equal(s.status, 402);
+  const b = await call(upsell, { token, offer: 'bcommerce', nonce: 'n' });
+  assert.equal(b.status, 402);
+  assert.equal(Object.values(stripeState.subs).at(-1).status, 'canceled');
+  assert.deepEqual(db.orders.map((o) => o.product), ['blueprint']);
+});
+
+test('3-D Secure: server hands back a client secret, then records after confirmation', async () => {
+  const { token } = await buyBlueprint('pm_3ds');
+  const first = await call(upsell, { token, offer: 'setup', nonce: 'n' });
+  assert.equal(first.body.requiresAction, true);
+  const pi = stripeState.pis[first.body.confirm];
+  pi.status = 'succeeded'; pi.amount_received = pi.amount;      // the bank approved in the browser
+  const second = await call(upsell, { token, offer: 'setup', confirm: first.body.confirm });
+  assert.equal(second.status, 200);
+  assert.ok(db.orders.find((o) => o.product === 'setup'));
+
+  const sub1 = await call(upsell, { token, offer: 'bcommerce', nonce: 'n' });
+  assert.equal(sub1.body.requiresAction, true);
+  const sub = stripeState.subs[sub1.body.confirm];
+  sub.status = 'active'; sub.latest_invoice.amount_paid = 100; sub.latest_invoice.payment_intent.status = 'succeeded';
+  const sub2 = await call(upsell, { token, offer: 'bcommerce', confirm: sub.id });
+  assert.equal(sub2.status, 200, JSON.stringify(sub2.body));
+});
+
+test('tokens: forged or someone else’s confirm id is rejected', async () => {
+  const a = await buyBlueprint('pm_3ds', 'sa');
+  const first = await call(upsell, { token: a.token, offer: 'setup', nonce: 'n' });
+  const b = await buyBlueprint('pm_card', 'sb');
+  assert.equal((await call(upsell, { token: b.token, offer: 'setup', confirm: first.body.confirm })).status, 400);
+  assert.equal((await call(upsell, { token: a.token.slice(0, -2) + 'xx', offer: 'setup' })).status, 401);
+  const expired = signToken({ customerId: a.customerId, sessionId: 'sa' }, -1);
+  assert.equal((await call(upsell, { token: expired, offer: 'setup' })).status, 401);
+});
+
+test('webhook: bad signature rejected, duplicate event ignored, refund updates order + GHL', async () => {
+  const bad = new Request('https://x.test', { method: 'POST', body: '{}', headers: { 'stripe-signature': 't=1,v1=00' } });
+  assert.equal((await webhook(bad)).status, 400);
+  const { pi } = await buyBlueprint();
+  const ev = { id: 'evt_r', type: 'charge.refunded', data: { object: { payment_intent: pi.id, amount_refunded: 4700, refunded: true } } };
+  assert.equal((await webhook(signed(ev))).status, 200);
+  assert.equal(db.orders[0].refunded_cents, 4700);
+  assert.equal(calls.ghl.at(-1).event, 'refund');
+  const n = calls.ghl.length;
+  assert.equal((await (await webhook(signed(ev))).json()).duplicate, true);
+  assert.equal(calls.ghl.length, n);
+});
+
+test('subscription cancel signals GHL', async () => {
+  const { token } = await buyBlueprint();
+  await call(upsell, { token, offer: 'bcommerce', nonce: 'n' });
+  const sub = { ...Object.values(stripeState.subs).at(-1), status: 'canceled', canceled_at: 1800000000 };
+  await webhook(signed({ id: 'evt_c', type: 'customer.subscription.deleted', data: { object: sub } }));
+  assert.equal(db.subscriptions[0].status, 'canceled');
+  assert.equal(calls.ghl.at(-1).event, 'subscription_canceled');
+});
+
+test('booking counts once per session and sends Schedule + call_booked', async () => {
+  const { token } = await buyBlueprint();
+  await call(booked, { session: 's1', token });
+  await call(booked, { session: 's1', token });
+  assert.equal(db.bookings.length, 1);
+  assert.equal(calls.capi.at(-1).data[0].event_name, 'Schedule');
+  assert.equal(calls.ghl.at(-1).event, 'call_booked');
+});
+
+test('track accepts known events only', async () => {
+  assert.equal((await call(track, { session: 's', step: 'blueprint', name: 'page_view', attribution: { utm_campaign: 'x' } })).status, 200);
+  assert.equal(db.events[0].utm_campaign, 'x');
+  assert.equal((await call(track, { session: 's', step: 'evil', name: 'page_view' })).status, 400);
+});
+
+test('admin metrics needs the password and LA-midnight boundaries are right', async () => {
+  const get = (h) => metrics(new Request('https://x.test/api/admin/metrics?since=2026-11-01&until=2026-11-03', { headers: h }));
+  assert.equal((await get({ 'x-admin-key': 'nope' })).status, 401);
+  assert.equal(zonedMidnight('2026-11-03').toISOString(), '2026-11-03T08:00:00.000Z'); // PST
+  assert.equal(zonedMidnight('2026-07-01').toISOString(), '2026-07-01T07:00:00.000Z'); // PDT
+  assert.equal(zonedMidnight('2026-11-01').toISOString(), '2026-11-01T07:00:00.000Z'); // DST ends that night
+  assert.equal(zonedMidnight('2026-11-02').toISOString(), '2026-11-02T08:00:00.000Z');
+  assert.equal(zonedMidnight('2026-03-08').toISOString(), '2026-03-08T08:00:00.000Z'); // DST starts that night
+  assert.equal(zonedMidnight('2026-03-09').toISOString(), '2026-03-09T07:00:00.000Z');
+});

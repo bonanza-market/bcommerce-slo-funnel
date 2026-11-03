@@ -1,0 +1,42 @@
+// Recording a paid order is idempotent: the browser path and the Stripe webhook can both call it,
+// and only the first one writes the row and fires Meta CAPI + the GHL signal.
+import { insert, select } from './db.js';
+import { stripe } from './stripe.js';
+import { sendCapi } from './meta.js';
+import { notifyGhl } from './ghl.js';
+import { OFFERS } from './offers.js';
+
+export async function ensureCustomer(customerId) {
+  const rows = await select('customers', `id=eq.${encodeURIComponent(customerId)}&limit=1`);
+  if (rows.length) return rows[0];
+  const c = await stripe('GET', `/customers/${customerId}`);
+  const [row] = await insert('customers', [{ id: c.id, email: c.email, name: c.name, phone: c.phone }], { upsert: true });
+  return row;
+}
+
+const pick = (c) => ({
+  email: c.email, name: c.name, phone: c.phone, stripe_customer_id: c.id,
+  utm_source: c.utm_source, utm_medium: c.utm_medium, utm_campaign: c.utm_campaign,
+  utm_content: c.utm_content, utm_term: c.utm_term,
+});
+
+export async function recordOrder({ id, customerId, product, kind = 'initial', amountCents, subscriptionId, livemode, sourceUrl }) {
+  const customer = await ensureCustomer(customerId);
+  const inserted = await insert('orders', [{
+    id, customer_id: customerId, product, kind, amount_cents: amountCents,
+    subscription_id: subscriptionId || null, livemode: !!livemode,
+  }], { ignoreDuplicates: true });
+  if (!inserted.length) return { inserted: false };
+
+  const offer = OFFERS[product];
+  const tasks = [notifyGhl(kind === 'renewal' ? 'renewal' : 'purchase', {
+    ...pick(customer), product, product_name: offer.name, amount: amountCents / 100, currency: 'usd',
+    order_id: id, subscription_id: subscriptionId || null, livemode: !!livemode,
+  })];
+  // Renewals happen without a site visit, so they are not ad conversions.
+  if (kind === 'initial') tasks.push(sendCapi({
+    eventName: 'Purchase', eventId: id, customer, value: amountCents / 100, contentName: offer.name, sourceUrl,
+  }));
+  await Promise.all(tasks);
+  return { inserted: true };
+}

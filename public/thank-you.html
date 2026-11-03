@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>You're In | bCommerce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/funnel.css">
+</head>
+<body data-step="thank-you">
+
+<header class="hero" style="padding-bottom:64px">
+  <div class="wrap center">
+    <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true" style="margin:0 auto 14px;display:block"><circle cx="12" cy="12" r="11" fill="#84E3A8"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#0E0E0E" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>You're In.</h1>
+    <p class="sub">Your order is confirmed. Your receipt, access details and next steps are on their way to your inbox.</p>
+    <ul class="bought" id="bought" hidden></ul>
+    <p class="vnote" id="booked-note" hidden>Your setup call is booked. Check your inbox for the calendar invite.</p>
+  </div>
+</header>
+
+<section class="sec soft">
+  <div class="wrap">
+    <h2 class="h2">Getting Started Takes <em>60 Seconds</em></h2>
+    <div class="cards3">
+      <div class="card3"><span class="num">1</span><h3>Check your inbox</h3><p>Look for your:</p><ul><li>Order receipt</li><li>Growth Blueprint intake</li><li data-if="bcommerce">bCommerce login instructions</li><li data-if="setup">Professional Setup instructions</li></ul><p>Nothing after a few minutes? Check spam and promotions, and add us to your contacts.</p></div>
+      <div class="card3"><span class="num">2</span><h3>Use the same email you used at checkout</h3><p><b>Use the exact email address connected to your purchase.</b> Your Blueprint, bCommerce access and any services you bought are attached to it.</p><p>Not sure which email you used? It's shown on your receipt.</p></div>
+      <div class="card3"><span class="num">3</span><h3>Complete your Blueprint intake</h3><p>Your Blueprint is built from what you tell us about your products, customers, channels, margins, inventory, fulfillment and technology. The sooner it's in, the sooner we start.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="read">
+    <h2 class="h2">Your First 15 Minutes</h2>
+    <p class="lead">Don't try to connect or replace everything at once. Write down:</p>
+    <div class="box" style="margin-top:26px">
+      <ul class="ylist"><li>Where you currently sell</li><li>Which systems manage your orders</li><li>How you handle inventory</li><li>How payments and shipping work</li><li>Where customer information lives</li><li>What your team still does manually</li></ul>
+      <h3 style="margin:22px 0 10px">Then mark each part of your operation:</h3>
+      <ul class="ylist"><li><b>Keep</b>: what is already working?</li><li><b>Connect</b>: what should stay but talk to everything else?</li><li><b>Replace</b>: what creates duplicate cost, extra work or complexity?</li></ul>
+    </div>
+    <p class="question" style="margin-top:28px">See the business. <em>Make the decisions. Then build.</em></p>
+  </div>
+</section>
+
+<section class="sec dark" data-if="setup" hidden>
+  <div class="read center">
+    <h2 class="h2">You Purchased <em>Professional Setup</em></h2>
+    <p class="lead" style="color:#D6DDD9">Don't start moving every system or changing every setting yourself. Complete your Professional Setup intake first. Our team will review your current operation, confirm the setup scope and set the right order for configuring your bCommerce foundation.</p>
+    <p class="center" style="margin-top:22px"><a class="cta" href="/book" style="width:auto;display:inline-flex;padding:14px 26px" id="book-link">Book my setup call</a></p>
+  </div>
+</section>
+
+<section class="sec soft">
+  <div class="read center">
+    <h2 class="h2">Something Not Working?</h2>
+    <p class="lead">Email <a href="mailto:quincy@bonanza.com">quincy@bonanza.com</a> and our team will help. Include the email address on your receipt so we can find your purchase quickly. Never send passwords or login credentials by email.</p>
+  </div>
+</section>
+
+<footer class="foot">bCommerce · Sell everywhere. Operate from one place.</footer>
+
+<script src="/assets/funnel.js"></script>
+<script>
+(function () {
+  if (!window.Funnel) return;
+  var F = window.Funnel, st = F.state(), p = st.purchases || {};
+  var names = { blueprint: 'Personalized Growth Blueprint', bcommerce: 'bCommerce Platform', setup: 'Professional Setup' };
+  var prices = { blueprint: '$47', bcommerce: '$1/mo', setup: '$97' };
+  var list = document.getElementById('bought');
+  ['blueprint', 'bcommerce', 'setup'].forEach(function (k) {
+    if (!p[k]) return;
+    var li = document.createElement('li');
+    li.innerHTML = '<span></span><span></span>'; li.children[0].textContent = names[k]; li.children[1].textContent = prices[k];
+    list.appendChild(li); list.hidden = false;
+  });
+  document.querySelectorAll('[data-if]').forEach(function (el) { var on = !!p[el.dataset.if]; el.hidden = !on; if (!on && el.tagName === 'LI') el.remove(); });
+
+  // GHL calendar can redirect here after booking: set its confirmation redirect to /thank-you?booked=1
+  if (new URLSearchParams(location.search).get('booked') === '1' && !st.booked) {
+    F.pixel('track', 'Schedule', {}, { eventID: 'book-' + F.session });
+    F.post('/api/booked', { session: F.session, token: st.token, sourceUrl: location.href, source: 'ghl-redirect' }).catch(function () {});
+    F.setState({ booked: true }); st.booked = true;
+  }
+  if (st.booked) { document.getElementById('booked-note').hidden = false; var bl = document.getElementById('book-link'); if (bl) bl.parentNode.hidden = true; }
+})();
+</script>
+</body>
+</html>

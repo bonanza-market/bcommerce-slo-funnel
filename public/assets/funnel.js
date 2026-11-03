@@ -1,0 +1,175 @@
+/* Shared funnel runtime: session + attribution, Meta Pixel, event tracking, videos,
+   sticky phone CTA, and the one-click upsell flow. Each page sets <body data-step="...">. */
+(function () {
+  'use strict';
+  var STEP = document.body.dataset.step;
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+  };
+  var mem = {};
+  function store(k, d) { var v = LS.get(k); return v === undefined || v === null ? (mem[k] !== undefined ? mem[k] : d) : v; }
+  function save(k, v) { mem[k] = v; LS.set(k, v); }
+  function uid() { return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); }
+
+  // ---- session + attribution (last non-empty campaign touch wins) ----
+  var session = store('bf_session'); if (!session) { session = uid(); save('bf_session', session); }
+  var q = new URLSearchParams(location.search);
+  var attr = store('bf_attr', {});
+  var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
+  if (KEYS.some(function (k) { return q.get(k); })) {
+    attr = {}; KEYS.forEach(function (k) { if (q.get(k)) attr[k] = q.get(k); });
+    attr.landing = location.href; save('bf_attr', attr);
+  }
+  var state = store('bf_state', { purchases: {}, declined: {} });
+  function setState(patch) { state = Object.assign({}, state, patch); save('bf_state', state); }
+
+  function cookie(name) { var m = document.cookie.match('(?:^|; )' + name + '=([^;]*)'); return m ? decodeURIComponent(m[1]) : null; }
+  function fbc() { return cookie('_fbc') || (attr.fbclid ? 'fb.1.' + Date.now() + '.' + attr.fbclid : null); }
+
+  // ---- config ----
+  var configP = fetch('/api/config').then(function (r) { return r.json(); }).catch(function () { return {}; });
+
+  // ---- Meta Pixel ----
+  function pixel() { if (window.fbq) window.fbq.apply(null, arguments); }
+  configP.then(function (cfg) {
+    if (!cfg.pixelId) return;
+    /* eslint-disable */
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    /* eslint-enable */
+    window.fbq('init', cfg.pixelId);
+    window.fbq('track', 'PageView');
+    var vc = { blueprint: ['Personalized Growth Blueprint', 47], bcommerce: ['bCommerce Platform', 1], setup: ['bCommerce Professional Setup', 97] }[STEP];
+    if (vc) window.fbq('track', 'ViewContent', { content_name: vc[0], value: vc[1], currency: 'USD' });
+  });
+
+  // ---- first-party events ----
+  function track(name, meta) {
+    var body = JSON.stringify({ session: session, step: STEP, name: name, attribution: attr, meta: meta || {} });
+    try {
+      if (navigator.sendBeacon && navigator.sendBeacon('/api/track', new Blob([body], { type: 'application/json' }))) return;
+    } catch (e) { /* fall through */ }
+    fetch('/api/track', { method: 'POST', headers: { 'content-type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+  }
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(d.error || 'Something went wrong.'); e.status = r.status; throw e; } return d; }); });
+  }
+
+  var stripeP;
+  function loadStripe() {
+    if (stripeP) return stripeP;
+    stripeP = configP.then(function (cfg) {
+      if (!cfg.stripePublishableKey) throw new Error('Payments are not configured yet.');
+      return new Promise(function (res, rej) {
+        if (window.Stripe) return res(window.Stripe(cfg.stripePublishableKey));
+        var s = document.createElement('script'); s.src = 'https://js.stripe.com/v3/';
+        s.onload = function () { res(window.Stripe(cfg.stripePublishableKey)); };
+        s.onerror = function () { rej(new Error('Could not load the secure payment form. Check your connection and refresh.')); };
+        document.head.appendChild(s);
+      });
+    });
+    return stripeP;
+  }
+
+  function purchased(product, orderId, value, name) {
+    var p = Object.assign({}, state.purchases); p[product] = { orderId: orderId, value: value, at: Date.now() };
+    setState({ purchases: p });
+    pixel('track', 'Purchase', { value: value, currency: 'USD', content_name: name }, { eventID: orderId });
+  }
+
+  // ---- buttons: busy state + status messages ----
+  function busy(btn, on, label) {
+    var lbl = btn.querySelector('.lbl');
+    if (on) {
+      btn.dataset.was = lbl ? lbl.textContent : ''; btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
+      var sp = document.createElement('span'); sp.className = 'spin'; btn.insertBefore(sp, btn.firstChild);
+      if (lbl && label) lbl.textContent = label;
+    } else {
+      btn.removeAttribute('aria-busy'); btn.disabled = false;
+      var s = btn.querySelector('.spin'); if (s) s.remove();
+      if (lbl && btn.dataset.was) lbl.textContent = btn.dataset.was;
+    }
+  }
+  function showStatus(el, kind, text) { if (!el) return; el.className = 'status ' + kind; el.textContent = text; el.hidden = false; }
+
+  // ---- one-click upsell ----
+  var nonce = uid();
+  function upsell(offer, opts) {
+    var buttons = document.querySelectorAll('[data-act="accept"]');
+    var statusEls = document.querySelectorAll('[data-buy] .status');
+    if (!state.token) { statusEls.forEach(function (s) { showStatus(s, 'bad', 'We could not find your order in this browser. Please contact support.'); }); return; }
+    buttons.forEach(function (b) { busy(b, true, 'Adding to your order'); });
+    statusEls.forEach(function (s) { s.hidden = true; });
+    var base = { token: state.token, offer: offer, nonce: nonce, sourceUrl: location.href };
+    post('/api/upsell', base).then(function (res) {
+      if (!res.requiresAction) return res;
+      return loadStripe().then(function (stripe) { return stripe.handleNextAction({ clientSecret: res.clientSecret }); })
+        .then(function (r) { if (r.error) throw new Error(r.error.message); return post('/api/upsell', Object.assign({}, base, { confirm: res.confirm })); });
+    }).then(function (res) {
+      if (!res.already) purchased(offer, res.orderId, res.value, opts.name);
+      statusEls.forEach(function (s) { showStatus(s, 'good', opts.success); });
+      setTimeout(function () { location.href = opts.next(true); }, 900);
+    }).catch(function (e) {
+      track('upsell_error', { offer: offer, message: String(e.message).slice(0, 200) });
+      buttons.forEach(function (b) { busy(b, false); });
+      statusEls.forEach(function (s) { showStatus(s, 'bad', e.message); });
+    });
+  }
+
+  function wireUpsell(offer, opts) {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act]'); if (!b) return;
+      if (b.dataset.act === 'accept') { e.preventDefault(); if (b.getAttribute('aria-busy') !== 'true') upsell(offer, opts); }
+      if (b.dataset.act === 'decline') {
+        e.preventDefault(); track('decline', { offer: offer });
+        var d = Object.assign({}, state.declined); d[offer] = true; setState({ declined: d });
+        location.href = opts.next(false);
+      }
+    });
+  }
+
+  // ---- videos: set data-src to a YouTube/Vimeo/Wistia embed URL when ready ----
+  document.querySelectorAll('[data-video]').forEach(function (v) {
+    var src = v.dataset.src;
+    if (!src) {
+      if (!v.querySelector('img')) { v.classList.add('soon'); v.innerHTML = '<span class="soon-label">Video coming soon</span>'; v.removeAttribute('role'); v.removeAttribute('tabindex'); return; }
+      var cap = v.querySelector('.cap');
+      v.addEventListener('click', function () { if (cap) cap.textContent = 'Video coming soon'; });
+      return;
+    }
+    function play() {
+      if (v.querySelector('iframe')) return;
+      track('video_play', { video: v.dataset.video });
+      var f = document.createElement('iframe');
+      f.src = src + (src.indexOf('?') > -1 ? '&' : '?') + 'autoplay=1';
+      f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.title = v.getAttribute('aria-label') || 'Video';
+      v.innerHTML = ''; v.classList.add('playing'); v.appendChild(f);
+    }
+    v.addEventListener('click', play);
+    v.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(); } });
+  });
+
+  // ---- sticky phone CTA once the offer card scrolls away ----
+  var sticky = document.getElementById('sticky'), offerCard = document.getElementById('offer');
+  if (sticky && offerCard && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) {
+      var off = !es[0].isIntersecting && es[0].boundingClientRect.top < 0;
+      sticky.classList.toggle('on', off); sticky.setAttribute('aria-hidden', String(!off));
+    }).observe(offerCard);
+  }
+
+  // Upsell pages need the order from step 1; ?preview=1 lets you look at them without buying.
+  var preview = q.get('preview') === '1';
+  if (document.body.dataset.needsOrder === 'true' && !state.token && !preview) { location.replace('/blueprint'); return; }
+
+  track('page_view', { path: location.pathname, ref: document.referrer ? document.referrer.slice(0, 200) : undefined });
+
+  window.Funnel = {
+    step: STEP, session: session, attribution: attr, preview: preview,
+    state: function () { return state; }, setState: setState,
+    track: track, post: post, pixel: pixel, loadStripe: loadStripe, purchased: purchased,
+    busy: busy, showStatus: showStatus, wireUpsell: wireUpsell, fbc: fbc, cookie: cookie, uid: uid, config: configP
+  };
+})();
