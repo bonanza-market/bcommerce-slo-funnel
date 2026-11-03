@@ -136,8 +136,22 @@
   }
 
   // ---- videos: set data-src to a YouTube/Vimeo/Wistia embed URL when ready ----
+  // Drive's player needs its own click, so Drive videos are embedded straight away. A click into a
+  // cross-origin player blurs this window with the iframe focused; that is counted as a play.
+  var playTracked = {};
+  window.addEventListener('blur', function () {
+    var a = document.activeElement, box = a && a.tagName === 'IFRAME' && a.closest('[data-video]');
+    if (box && !playTracked[box.dataset.video]) { playTracked[box.dataset.video] = true; track('video_play', { video: box.dataset.video }); }
+  });
   document.querySelectorAll('[data-video]').forEach(function (v) {
     var src = v.dataset.src;
+    if (src && /drive\.google\.com\/file\//.test(src)) {
+      var fr = document.createElement('iframe');
+      fr.src = src; fr.allow = 'autoplay; fullscreen'; fr.allowFullscreen = true; fr.loading = 'lazy';
+      fr.title = v.getAttribute('aria-label') || 'Video';
+      v.innerHTML = ''; v.classList.add('playing'); v.removeAttribute('role'); v.removeAttribute('tabindex'); v.appendChild(fr);
+      return;
+    }
     if (!src) {
       if (!v.querySelector('img')) { v.classList.add('soon'); v.innerHTML = '<span class="soon-label">Video coming soon</span>'; v.removeAttribute('role'); v.removeAttribute('tabindex'); return; }
       var cap = v.querySelector('.cap');
