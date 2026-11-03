@@ -1,0 +1,70 @@
+# bCommerce SLO funnel
+
+$47 Growth Blueprint → $1/mo bCommerce (12 months, then $39.99/mo) → $97 Professional Setup → setup call → thank you,
+plus a CEO dashboard at `/admin`. Static pages in `public/`, Vercel functions in `api/`, data in Supabase project
+"Bonanza" (`txbsdatiewbiyvsdddcf`, eu-central-1). No npm dependencies.
+
+| Page | Path | Notes |
+|---|---|---|
+| $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells |
+| $1 bCommerce | `/bcommerce` | Decline skips Setup and goes to `/thank-you` |
+| $97 Setup | `/setup` | Accept → `/book`, decline → `/thank-you` |
+| Book call | `/book` | GHL calendar `u4MrYq8rxsSPfMie165O` |
+| Thank you | `/thank-you` | Shows what was bought |
+| Dashboard | `/admin` | Password = `ADMIN_PASSWORD` |
+
+Upsell pages redirect to `/blueprint` without an order; add `?preview=1` to look at them.
+
+## Environment variables (Vercel project `bcommerce-slo-funnel`, team bonanza7)
+
+Already set: `SUPABASE_URL`, `META_PIXEL_ID`, `META_AD_ACCOUNT_ID`, `BCOMMERCE_RENEWAL_CENTS=3999`.
+
+Add as **Sensitive**:
+
+| Name | Where it comes from |
+|---|---|
+| `STRIPE_SECRET_KEY` | Stripe → Developers → API keys (`sk_test_…` first) |
+| `STRIPE_PUBLISHABLE_KEY` | same page (`pk_test_…`) |
+| `STRIPE_WEBHOOK_SECRET` | after creating the webhook below (`whsec_…`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Bonanza → Project Settings → API keys → secret / service_role |
+| `META_CAPI_TOKEN` | the Meta system-user token (rotate the one shared in chat first) |
+| `GHL_INBOUND_WEBHOOK_URL` | GHL → Automation → new workflow → trigger "Inbound Webhook" → copy URL |
+| `FUNNEL_SECRET` | any random 64-character string, e.g. `openssl rand -hex 32` |
+| `ADMIN_PASSWORD` | the dashboard password you want |
+
+Optional: `META_CAMPAIGN_MATCH` (e.g. `SLO`) so dashboard spend only counts campaigns whose name contains it;
+`META_TEST_EVENT_CODE` while testing in Events Manager.
+
+## Stripe webhook
+
+Stripe → Developers → Webhooks → Add endpoint `https://<domain>/api/stripe-webhook` with events
+`payment_intent.succeeded`, `invoice.paid`, `charge.refunded`, `customer.subscription.updated`,
+`customer.subscription.deleted`. Products and prices are created automatically on the first sale
+(lookup keys `bcommerce_intro_monthly_100`, `bcommerce_monthly_3999`).
+
+## GHL signals
+
+One POST per event to `GHL_INBOUND_WEBHOOK_URL`, JSON with `event`, `email`, `phone`, `first_name`, `last_name`,
+`product`, `product_name`, `amount`, `order_id`, `subscription_id`, `utm_*`, `stripe_customer_id`.
+Events: `checkout_started` (abandoned-cart trigger), `purchase`, `renewal`, `refund`, `subscription_canceled`, `call_booked`.
+
+**Booking detection:** set the GHL calendar's confirmation to redirect to `https://<domain>/thank-you?booked=1`.
+That is the reliable signal. The book page also listens to the widget's postMessage (logged as `calendar_message` events).
+
+## Ads tracking
+
+Put these URL parameters on every Meta ad:
+`utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{adset.id}}`
+
+Pixel + Conversions API events: PageView, ViewContent, InitiateCheckout, Purchase (one per offer, deduplicated
+by order id), Schedule.
+
+## Videos
+
+Set `data-src` on the `[data-video]` element in each page to the embed URL (YouTube/Vimeo/Wistia):
+`blueprint-hero` (blueprint.html), `bcommerce-hero` and `bcommerce-inside` (bcommerce.html), `setup-hero` (setup.html).
+
+## Tests
+
+`npm test` runs the payment flow against in-memory fakes of Stripe, Supabase, Meta and GHL.
+`MOCK=1 node tests/dev-server.mjs` serves the site locally on port 4321.
