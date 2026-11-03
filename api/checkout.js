@@ -4,7 +4,7 @@ import { json, handler, readJson, str, attribution, clientIp, HttpError } from '
 import { stripe } from './_lib/stripe.js';
 import { insert } from './_lib/db.js';
 import { OFFERS } from './_lib/offers.js';
-import { sendCapi } from './_lib/meta.js';
+import { sendCapi, geoFromRequest } from './_lib/meta.js';
 import { notifyGhl } from './_lib/ghl.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -31,6 +31,7 @@ export const POST = handler(async (request) => {
   const row = {
     id: customer.id, email, name, phone, session_id: session, ...attr,
     fbc: str(b.fbc, 300), fbp: str(b.fbp, 300), client_ip: ip, user_agent: ua, landing_url: str(b.landingUrl, 1000),
+    ...geoFromRequest(request),
   };
   await insert('customers', [row], { upsert: true });
 
@@ -43,7 +44,8 @@ export const POST = handler(async (request) => {
 
   await Promise.all([
     sendCapi({ eventName: 'InitiateCheckout', eventId: str(b.eventId, 80) || `ic-${session}`, customer: row,
-      value: offer.cents / 100, contentName: offer.name, sourceUrl: row.landing_url, ip, userAgent: ua }),
+      value: offer.cents / 100, contentName: offer.name, contentIds: ['blueprint'], sourceUrl: str(b.sourceUrl, 1000) || row.landing_url,
+      ip, userAgent: ua, extra: { num_items: 1 } }),
     notifyGhl('checkout_started', { email, name, phone, stripe_customer_id: customer.id, product: 'blueprint',
       product_name: offer.name, amount: offer.cents / 100, ...attr }),
   ]);

@@ -34,9 +34,11 @@ export async function recordOrder({ id, customerId, product, kind = 'initial', a
     order_id: id, subscription_id: subscriptionId || null, livemode: !!livemode,
   })];
   // Renewals happen without a site visit, so they are not ad conversions.
-  if (kind === 'initial') tasks.push(sendCapi({
-    eventName: 'Purchase', eventId: id, customer, value: amountCents / 100, contentName: offer.name, sourceUrl,
-  }));
+  if (kind === 'initial') {
+    const base = { customer, value: amountCents / 100, contentName: offer.name, contentIds: [product], sourceUrl, orderId: id };
+    tasks.push(sendCapi({ ...base, eventName: 'Purchase', eventId: id, extra: { num_items: 1 } }));
+    if (product === 'bcommerce') tasks.push(sendCapi({ ...base, eventName: 'Subscribe', eventId: `sub-${id}` }));
+  }
   await Promise.all(tasks);
   return { inserted: true };
 }

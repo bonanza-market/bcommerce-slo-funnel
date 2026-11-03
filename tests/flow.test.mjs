@@ -13,7 +13,8 @@ const { GET: metrics, zonedMidnight } = await import('../api/admin/metrics.js');
 const { signToken } = await import('../api/_lib/token.js');
 
 const req = (body, headers = {}) => new Request('https://x.test/api', { method: 'POST', body: JSON.stringify(body),
-  headers: { 'content-type': 'application/json', 'user-agent': 'test', 'x-forwarded-for': '1.2.3.4', ...headers } });
+  headers: { 'content-type': 'application/json', 'user-agent': 'test', 'x-forwarded-for': '1.2.3.4',
+    'x-vercel-ip-city': 'San%20Francisco', 'x-vercel-ip-country-region': 'CA', 'x-vercel-ip-postal-code': '94107-1234', 'x-vercel-ip-country': 'US', ...headers } });
 const call = async (fn, body, headers) => { const r = await fn(req(body, headers)); return { status: r.status, body: await r.json() }; };
 
 // Simulates the browser: checkout, Stripe.js confirming the card, then checkout-complete.
@@ -188,4 +189,48 @@ test('admin metrics needs the password and LA-midnight boundaries are right', as
   assert.equal(zonedMidnight('2026-11-02').toISOString(), '2026-11-02T08:00:00.000Z');
   assert.equal(zonedMidnight('2026-03-08').toISOString(), '2026-03-08T08:00:00.000Z'); // DST starts that night
   assert.equal(zonedMidnight('2026-03-09').toISOString(), '2026-03-09T07:00:00.000Z');
+});
+
+test('Meta match data: normalised + hashed identifiers, geo, shared external_id, browser matching', async () => {
+  const { createHash } = await import('node:crypto');
+  const sha = (v) => createHash('sha256').update(v).digest('hex');
+  const c = await call(checkout, { session: 'sess-x', name: 'Ada King Lovelace', email: ' ADA@Example.com ', phone: '(415) 555-0100' });
+  const ic = calls.capi.find((e) => e.data[0].event_name === 'InitiateCheckout').data[0];
+  const u = ic.user_data;
+  assert.equal(u.em[0], sha('ada@example.com'));
+  assert.equal(u.ph[0], sha('14155550100'));
+  assert.equal(u.fn[0], sha('ada'));
+  assert.equal(u.ln[0], sha('king lovelace'));
+  assert.equal(u.ct[0], sha('sanfrancisco'));
+  assert.equal(u.st[0], sha('ca'));
+  assert.equal(u.zp[0], sha('94107'));
+  assert.equal(u.country[0], sha('us'));
+  assert.ok(u.external_id.includes(sha('sess-x')));
+  assert.deepEqual(ic.custom_data.content_ids, ['blueprint']);
+
+  const pi = stripeState.pis[c.body.paymentIntentId];
+  pi.status = 'succeeded'; pi.amount_received = 4700; pi.payment_method = 'pm_card';
+  const done = await call(complete, { paymentIntentId: pi.id });
+  assert.equal(done.body.am.em, sha('ada@example.com'));
+  assert.equal(done.body.am.zp, sha('94107'));
+  const purchase = calls.capi.find((e) => e.data[0].event_name === 'Purchase').data[0];
+  assert.equal(purchase.custom_data.order_id, pi.id);
+  assert.equal(purchase.user_data.fbp, undefined);
+});
+
+test('page views go to CAPI with the browser event ids; offer pages also send ViewContent', async () => {
+  await call(track, { session: 's9', step: 'blueprint', name: 'page_view', pageId: 'p1', fbp: 'fb.1.2.3', url: 'https://x/blueprint' });
+  const names = calls.capi.map((e) => [e.data[0].event_name, e.data[0].event_id]);
+  assert.deepEqual(names, [['PageView', 'pv-p1'], ['ViewContent', 'vc-p1']]);
+  assert.equal(calls.capi[0].data[0].user_data.fbp, 'fb.1.2.3');
+  calls.capi.splice(0);
+  await call(track, { session: 's9', step: 'thank-you', name: 'page_view', pageId: 'p2' });
+  assert.deepEqual(calls.capi.map((e) => e.data[0].event_name), ['PageView']);
+});
+
+test('bCommerce purchase also sends Subscribe', async () => {
+  const { token } = await buyBlueprint();
+  calls.capi.splice(0);
+  const r = await call(upsell, { token, offer: 'bcommerce', nonce: 'z' });
+  assert.deepEqual(calls.capi.map((e) => [e.data[0].event_name, e.data[0].event_id]), [['Purchase', r.body.orderId], ['Subscribe', 'sub-' + r.body.orderId]]);
 });

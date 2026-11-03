@@ -32,20 +32,23 @@
 
   // ---- Meta Pixel ----
   function pixel() { if (window.fbq) window.fbq.apply(null, arguments); }
+  var PAGE_ID = uid();
+  var OFFER_INFO = { blueprint: ['Personalized Growth Blueprint', 47], bcommerce: ['bCommerce Platform', 1], setup: ['bCommerce Professional Setup', 97] };
   configP.then(function (cfg) {
     if (!cfg.pixelId) return;
     /* eslint-disable */
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     /* eslint-enable */
-    window.fbq('init', cfg.pixelId);
-    window.fbq('track', 'PageView');
-    var vc = { blueprint: ['Personalized Growth Blueprint', 47], bcommerce: ['bCommerce Platform', 1], setup: ['bCommerce Professional Setup', 97] }[STEP];
-    if (vc) window.fbq('track', 'ViewContent', { content_name: vc[0], value: vc[1], currency: 'USD' });
+    // Advanced matching: a stable visitor id always, plus the buyer's hashed details once they have checked out.
+    window.fbq('init', cfg.pixelId, Object.assign({ external_id: session }, state.am || {}));
+    window.fbq('track', 'PageView', {}, { eventID: 'pv-' + PAGE_ID });
+    var vc = OFFER_INFO[STEP];
+    if (vc) window.fbq('track', 'ViewContent', { content_name: vc[0], content_ids: [STEP], content_type: 'product', value: vc[1], currency: 'USD' }, { eventID: 'vc-' + PAGE_ID });
   });
 
   // ---- first-party events ----
-  function track(name, meta) {
-    var body = JSON.stringify({ session: session, step: STEP, name: name, attribution: attr, meta: meta || {} });
+  function track(name, meta, extra) {
+    var body = JSON.stringify(Object.assign({ session: session, step: STEP, name: name, attribution: attr, meta: meta || {} }, extra || {}));
     try {
       if (navigator.sendBeacon && navigator.sendBeacon('/api/track', new Blob([body], { type: 'application/json' }))) return;
     } catch (e) { /* fall through */ }
@@ -76,7 +79,9 @@
   function purchased(product, orderId, value, name) {
     var p = Object.assign({}, state.purchases); p[product] = { orderId: orderId, value: value, at: Date.now() };
     setState({ purchases: p });
-    pixel('track', 'Purchase', { value: value, currency: 'USD', content_name: name }, { eventID: orderId });
+    var data = { value: value, currency: 'USD', content_name: name, content_ids: [product], content_type: 'product', num_items: 1, order_id: orderId };
+    pixel('track', 'Purchase', data, { eventID: orderId });
+    if (product === 'bcommerce') pixel('track', 'Subscribe', { value: value, currency: 'USD', content_name: name, content_ids: [product], content_type: 'product' }, { eventID: 'sub-' + orderId });
   }
 
   // ---- buttons: busy state + status messages ----
@@ -164,7 +169,16 @@
   var preview = q.get('preview') === '1';
   if (document.body.dataset.needsOrder === 'true' && !state.token && !preview) { location.replace('/blueprint'); return; }
 
-  track('page_view', { path: location.pathname, ref: document.referrer ? document.referrer.slice(0, 200) : undefined });
+  // Page view (first-party + server-side Meta copy). Waits briefly for the Pixel's _fbp cookie so the
+  // server event carries it; sends immediately if the visitor leaves first.
+  var pvSent = false;
+  function sendPageView() {
+    if (pvSent) return; pvSent = true;
+    track('page_view', { path: location.pathname, ref: document.referrer ? document.referrer.slice(0, 200) : undefined },
+      { pageId: PAGE_ID, fbp: cookie('_fbp'), fbc: fbc(), token: state.token || undefined, url: location.href });
+  }
+  (function waitFbp(tries) { if (cookie('_fbp') || tries <= 0) return sendPageView(); setTimeout(function () { waitFbp(tries - 1); }, 150); })(10);
+  window.addEventListener('pagehide', sendPageView);
 
   window.Funnel = {
     step: STEP, session: session, attribution: attr, preview: preview,

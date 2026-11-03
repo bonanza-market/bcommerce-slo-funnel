@@ -3,29 +3,72 @@ import { createHash } from 'node:crypto';
 import { env, withTimeout } from './util.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
-const h = (v) => (v ? createHash('sha256').update(String(v).trim().toLowerCase()).digest('hex') : undefined);
-const digits = (v) => (v ? String(v).replace(/\D/g, '') : undefined);
+const sha = (v) => createHash('sha256').update(v).digest('hex');
+const norm = (v) => (v === undefined || v === null ? '' : String(v).trim().toLowerCase());
+const h = (v) => (norm(v) ? sha(norm(v)) : undefined);
+// Meta's normalisation rules: phone = digits incl. country code; city = letters only; state/country = 2 letters; zip = US 5 digits.
+const phoneDigits = (v, country) => {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.length === 10 && (!country || country === 'us' || country === 'ca')) d = '1' + d;
+  return d || undefined;
+};
+const cityNorm = (v) => norm(v).replace(/[^a-z]/g, '') || undefined;
+const regionNorm = (v) => { const r = norm(v).replace(/[^a-z]/g, ''); return r.length === 2 ? r : undefined; };
+const zipNorm = (v, country) => { const z = norm(v).replace(/\s/g, ''); return !z ? undefined : (country === 'us' ? z.slice(0, 5) : z); };
+const countryNorm = (v) => { const c = norm(v); return c.length === 2 ? c : undefined; };
 
-export async function sendCapi({ eventName, eventId, customer = {}, value, contentName, sourceUrl, ip, userAgent }) {
+// Geo from Vercel's edge headers (present on every request in production).
+export function geoFromRequest(request) {
+  const g = (k) => { const v = request?.headers?.get(k); try { return v ? decodeURIComponent(v) : null; } catch { return v; } };
+  return { geo_city: g('x-vercel-ip-city'), geo_region: g('x-vercel-ip-country-region'),
+    geo_zip: g('x-vercel-ip-postal-code'), geo_country: g('x-vercel-ip-country') };
+}
+
+// Every identifier we have, hashed the way Meta expects. Used by CAPI and (hashed) by the browser Pixel.
+export function userData(c = {}) {
+  const country = countryNorm(c.geo_country);
+  const [fn, ...rest] = String(c.name || '').trim().split(/\s+/);
+  const ph = phoneDigits(c.phone, country);
+  const ids = [c.session_id, c.id].filter(Boolean).map((x) => sha(String(x)));
+  return Object.fromEntries(Object.entries({
+    em: h(c.email) && [h(c.email)],
+    ph: ph && [sha(ph)],
+    fn: fn ? [h(fn)] : undefined,
+    ln: rest.length ? [h(rest.join(' '))] : undefined,
+    ct: cityNorm(c.geo_city) && [sha(cityNorm(c.geo_city))],
+    st: regionNorm(c.geo_region) && [sha(regionNorm(c.geo_region))],
+    zp: zipNorm(c.geo_zip, country) && [sha(zipNorm(c.geo_zip, country))],
+    country: country && [sha(country)],
+    external_id: ids.length ? ids : undefined,
+  }).filter(([, v]) => v !== undefined));
+}
+
+// Flat, hashed values for fbq('init', pixel, advancedMatching) on the pages after checkout.
+export function pixelMatching(c = {}) {
+  const u = userData(c);
+  const out = {};
+  for (const k of ['em', 'ph', 'fn', 'ln', 'ct', 'st', 'zp', 'country']) if (u[k]) out[k] = u[k][0];
+  return out;
+}
+
+export async function sendCapi({ eventName, eventId, customer = {}, value, contentName, contentIds, sourceUrl, ip, userAgent, fbp, fbc, orderId, extra }) {
   const token = env('META_CAPI_TOKEN', { required: false });
   const pixel = env('META_PIXEL_ID', { required: false });
   if (!token || !pixel) return { skipped: true };
-  const [fn, ...rest] = String(customer.name || '').trim().split(/\s+/);
-  const user_data = Object.fromEntries(Object.entries({
-    em: h(customer.email) && [h(customer.email)],
-    ph: digits(customer.phone) && [h(digits(customer.phone))],
-    fn: fn ? [h(fn)] : undefined,
-    ln: rest.length ? [h(rest.join(' '))] : undefined,
-    external_id: customer.id ? [h(customer.id)] : undefined,
+  const user_data = {
+    ...userData(customer),
     client_ip_address: ip || customer.client_ip || undefined,
     client_user_agent: userAgent || customer.user_agent || undefined,
-    fbc: customer.fbc || undefined,
-    fbp: customer.fbp || undefined,
-  }).filter(([, v]) => v !== undefined));
+    fbc: fbc || customer.fbc || undefined,
+    fbp: fbp || customer.fbp || undefined,
+  };
+  Object.keys(user_data).forEach((k) => user_data[k] === undefined && delete user_data[k]);
+  const custom_data = { content_name: contentName, content_type: contentIds ? 'product' : undefined, content_ids: contentIds,
+    ...(value !== undefined ? { currency: 'USD', value } : {}), order_id: orderId, ...(extra || {}) };
+  Object.keys(custom_data).forEach((k) => custom_data[k] === undefined && delete custom_data[k]);
   const event = {
     event_name: eventName, event_time: Math.floor(Date.now() / 1000), event_id: eventId,
-    action_source: 'website', event_source_url: sourceUrl || customer.landing_url || undefined, user_data,
-    custom_data: value !== undefined ? { currency: 'USD', value, content_name: contentName } : { content_name: contentName },
+    action_source: 'website', event_source_url: sourceUrl || customer.landing_url || undefined, user_data, custom_data,
   };
   const body = { data: [event], access_token: token };
   const test = env('META_TEST_EVENT_CODE', { required: false });
@@ -34,7 +77,7 @@ export async function sendCapi({ eventName, eventId, customer = {}, value, conte
     const res = await withTimeout(fetch(`${GRAPH}/${pixel}/events`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     }));
-    if (!res.ok) console.error('CAPI', res.status, (await res.text()).slice(0, 300));
+    if (!res.ok) console.error('CAPI', eventName, res.status, (await res.text()).slice(0, 300));
     return { ok: res.ok };
   } catch (e) { console.error('CAPI failed', e.message); return { ok: false }; }
 }
@@ -42,9 +85,9 @@ export async function sendCapi({ eventName, eventId, customer = {}, value, conte
 // Ad spend for the dashboard. Campaigns are included when their name contains META_CAMPAIGN_MATCH
 // (case-insensitive), or every campaign in the account when it is unset.
 export async function metaInsights(since, until) {
-  const token = env('META_CAPI_TOKEN', { required: false });
+  const token = env('META_ADS_TOKEN', { required: false });
   const account = env('META_AD_ACCOUNT_ID', { required: false });
-  if (!token || !account) return { error: 'Meta is not configured', campaigns: [], daily: [] };
+  if (!token || !account) return { error: 'Ad spend needs META_ADS_TOKEN (a token with ads_read) in Vercel', campaigns: [], daily: [] };
   const match = (env('META_CAMPAIGN_MATCH', { required: false }) || '').toLowerCase();
   const q = (params) => {
     const u = new URL(`${GRAPH}/${account}/insights`);

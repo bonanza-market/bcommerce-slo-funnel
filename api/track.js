@@ -1,6 +1,11 @@
 // Page-level funnel events (views, video plays, declines). Purchases are recorded server-side, not here.
-import { json, handler, readJson, str, attribution, HttpError } from './_lib/util.js';
+// Page views are also sent to Meta's Conversions API with the browser's event IDs, so Meta deduplicates them.
+import { json, handler, readJson, str, attribution, clientIp, HttpError } from './_lib/util.js';
 import { insert } from './_lib/db.js';
+import { sendCapi, geoFromRequest } from './_lib/meta.js';
+import { verifyToken } from './_lib/token.js';
+import { ensureCustomer } from './_lib/record.js';
+import { OFFERS } from './_lib/offers.js';
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'book', 'thank-you']);
 const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error', 'calendar_message']);
@@ -9,9 +14,25 @@ export const POST = handler(async (request) => {
   const b = await readJson(request, 8_000);
   const session = str(b.session, 64);
   if (!session || !STEPS.has(b.step) || !NAMES.has(b.name)) throw new HttpError(400, 'Bad event');
-  await insert('events', [{
-    session_id: session, step: b.step, name: b.name, ...attribution(b.attribution),
+  const attr = attribution(b.attribution);
+  const tasks = [insert('events', [{
+    session_id: session, step: b.step, name: b.name, ...attr,
     meta: b.meta && typeof b.meta === 'object' ? JSON.parse(JSON.stringify(b.meta).slice(0, 2000) || '{}') : {},
-  }]);
+  }])];
+
+  const pageId = str(b.pageId, 64);
+  if (b.name === 'page_view' && pageId) {
+    let customer = { session_id: session, ...geoFromRequest(request) };
+    try {
+      if (b.token) { const { customerId } = verifyToken(b.token); customer = { ...customer, ...(await ensureCustomer(customerId)), session_id: session }; }
+    } catch { /* anonymous visitor */ }
+    const common = { customer, sourceUrl: str(b.url, 1000), ip: clientIp(request), userAgent: request.headers.get('user-agent'),
+      fbp: str(b.fbp, 300), fbc: str(b.fbc, 300) };
+    tasks.push(sendCapi({ ...common, eventName: 'PageView', eventId: `pv-${pageId}` }));
+    const offer = OFFERS[b.step];
+    if (offer) tasks.push(sendCapi({ ...common, eventName: 'ViewContent', eventId: `vc-${pageId}`, value: offer.cents / 100,
+      contentName: offer.name, contentIds: [offer.key] }));
+  }
+  await Promise.all(tasks);
   return json({ ok: true });
 });

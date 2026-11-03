@@ -2,7 +2,8 @@
 // the upsells, records the order and hands back the signed funnel token.
 import { json, handler, readJson, str, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';
-import { recordOrder } from './_lib/record.js';
+import { recordOrder, ensureCustomer } from './_lib/record.js';
+import { pixelMatching } from './_lib/meta.js';
 import { signToken } from './_lib/token.js';
 
 export const POST = handler(async (request) => {
@@ -19,5 +20,7 @@ export const POST = handler(async (request) => {
   await recordOrder({ id: pi.id, customerId: pi.customer, product: 'blueprint', amountCents: pi.amount_received,
     livemode: pi.livemode, sourceUrl: str(b.sourceUrl, 1000) });
 
-  return json({ token: signToken({ customerId: pi.customer, sessionId: pi.metadata.session }), orderId: pi.id, value: pi.amount_received / 100 });
+  const customer = await ensureCustomer(pi.customer);
+  return json({ token: signToken({ customerId: pi.customer, sessionId: pi.metadata.session }), orderId: pi.id,
+    value: pi.amount_received / 100, am: pixelMatching(customer) });
 });

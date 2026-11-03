@@ -27,7 +27,8 @@ Add as **Sensitive**:
 | `STRIPE_PUBLISHABLE_KEY` | same page (`pk_test_…`) |
 | `STRIPE_WEBHOOK_SECRET` | after creating the webhook below (`whsec_…`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Bonanza → Project Settings → API keys → secret / service_role |
-| `META_CAPI_TOKEN` | the Meta system-user token (rotate the one shared in chat first) |
+| `META_CAPI_TOKEN` | **already set**: Events Manager Conversions API token (send-only) |
+| `META_ADS_TOKEN` | a token with `ads_read` on act_852943856339264, used only for dashboard ad spend |
 | `GHL_INBOUND_WEBHOOK_URL` | GHL → Automation → new workflow → trigger "Inbound Webhook" → copy URL |
 | `FUNNEL_SECRET` | any random 64-character string, e.g. `openssl rand -hex 32` |
 | `ADMIN_PASSWORD` | the dashboard password you want |
@@ -56,8 +57,21 @@ That is the reliable signal. The book page also listens to the widget's postMess
 Put these URL parameters on every Meta ad:
 `utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{adset.id}}`
 
-Pixel + Conversions API events: PageView, ViewContent, InitiateCheckout, Purchase (one per offer, deduplicated
-by order id), Schedule.
+Pixel + Conversions API, every event sent from both browser and server with the same event_id (Meta deduplicates):
+
+| Event | When | event_id |
+|---|---|---|
+| PageView | every page | `pv-<page id>` |
+| ViewContent | $47 / $1 / $97 pages | `vc-<page id>` |
+| InitiateCheckout | first checkout submit | `ic-<session>` |
+| Purchase | each paid offer | Stripe order id |
+| Subscribe | $1 bCommerce | `sub-<order id>` |
+| Schedule | setup call booked | `book-<session>` |
+
+Match data on server events: hashed email, phone (E.164 digits), first/last name, city, state, zip, country
+(from Vercel IP geo), external_id (visitor id + Stripe customer), fbp, fbc (from fbclid), IP, user agent.
+The browser Pixel gets the same visitor id as external_id, plus hashed email/phone/name/geo after checkout
+(advanced matching). Product events carry content_ids, content_type, value, currency and order_id.
 
 ## Videos
 

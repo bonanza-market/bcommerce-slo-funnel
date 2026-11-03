@@ -10,7 +10,7 @@ process.env.STRIPE_SECRET_KEY = 'sk_test_x'; process.env.STRIPE_PUBLISHABLE_KEY 
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test'; process.env.SUPABASE_URL = 'https://db.test';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'service'; process.env.FUNNEL_SECRET = 'secret-for-tests';
 process.env.META_CAPI_TOKEN = 'meta'; process.env.META_PIXEL_ID = '2918238891901998';
-process.env.META_AD_ACCOUNT_ID = 'act_1'; process.env.GHL_INBOUND_WEBHOOK_URL = 'https://ghl.test/hook';
+process.env.META_AD_ACCOUNT_ID = 'act_1'; process.env.META_ADS_TOKEN = 'ads'; process.env.GHL_INBOUND_WEBHOOK_URL = 'https://ghl.test/hook';
 process.env.ADMIN_PASSWORD = 'pw';
 
 const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
