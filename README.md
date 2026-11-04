@@ -16,6 +16,10 @@ plus a CEO dashboard at `/admin`.
 
 Upsell pages redirect to `/blueprint` without an order; add `?preview=1` to look at them.
 
+## Stripe modes
+
+Production uses the **live** keys and webhook; preview deployments use the **sandbox** keys. The dashboard only counts live orders. Card statements read `BINTL* BCOMMERCE360` for the one-time charges.
+
 ## Environment variables (Vercel project `bcommerce-slo-funnel`, team bonanza7)
 
 Already set: `SUPABASE_URL`, `META_PIXEL_ID`, `META_AD_ACCOUNT_ID`, `BCOMMERCE_RENEWAL_CENTS=3999`.
@@ -39,7 +43,7 @@ Optional: `META_CAMPAIGN_MATCH` (e.g. `SLO`) so dashboard spend only counts camp
 
 ## Stripe webhook
 
-Stripe → Developers → Webhooks → Add endpoint `https://slo.bcommerce360.com/api/stripe-webhook` (endpoint `we_1UXil7Ro9qLobNNpKtTJMKcQ`) with events
+Stripe → Developers → Webhooks → Add endpoint `https://slo.bcommerce360.com/api/stripe-webhook` (live endpoint `we_1UY39DRo9qLobNNp3uSO9s4J`; the sandbox endpoint `we_1UXil7Ro9qLobNNpKtTJMKcQ` is disabled) with events
 `payment_intent.succeeded`, `invoice.paid`, `charge.refunded`, `customer.subscription.updated`,
 `customer.subscription.deleted`. Products and prices are created automatically on the first sale
 (lookup keys `bcommerce_intro_monthly_100`, `bcommerce_monthly_3999`).

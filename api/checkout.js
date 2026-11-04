@@ -3,7 +3,7 @@
 import { json, handler, readJson, str, attribution, clientIp, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';
 import { insert } from './_lib/db.js';
-import { OFFERS } from './_lib/offers.js';
+import { OFFERS, STATEMENT_SUFFIX } from './_lib/offers.js';
 import { sendCapi, geoFromRequest } from './_lib/meta.js';
 import { notifyGhl } from './_lib/ghl.js';
 
@@ -38,7 +38,7 @@ export const POST = handler(async (request) => {
   const pi = await stripe('POST', '/payment_intents', {
     amount: offer.cents, currency: 'usd', customer: customer.id,
     setup_future_usage: 'off_session', payment_method_types: ['card'],
-    description: offer.name, receipt_email: email,
+    description: offer.name, receipt_email: email, statement_descriptor_suffix: STATEMENT_SUFFIX,
     metadata: { product: 'blueprint', session, funnel: 'bcommerce-slo' },
   }, { idempotencyKey: `pi-blueprint-${session}-${customer.id}` });
 

@@ -7,6 +7,9 @@ export const OFFERS = {
   setup:     { key: 'setup',     name: 'bCommerce Professional Setup', cents: 29700, step: 3 },
 };
 
+// Shown after the account prefix on card statements, e.g. "BINTL* BCOMMERCE360" (max 22 chars total).
+export const STATEMENT_SUFFIX = 'BCOMMERCE360';
+
 export function renewalCents() {
   return Number(env('BCOMMERCE_RENEWAL_CENTS', { fallback: '3999' }));
 }

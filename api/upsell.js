@@ -7,7 +7,7 @@ import { stripe, StripeError } from './_lib/stripe.js';
 import { verifyToken } from './_lib/token.js';
 import { select } from './_lib/db.js';
 import { recordOrder } from './_lib/record.js';
-import { OFFERS } from './_lib/offers.js';
+import { OFFERS, STATEMENT_SUFFIX } from './_lib/offers.js';
 import { introPrice, ensureRenewalSchedule, saveSubscription } from './_lib/subscription.js';
 
 const declined = (msg) => new HttpError(402, msg || 'Your card was declined. You can continue without this offer.');
@@ -26,7 +26,7 @@ async function setup(customerId, pm, nonce, confirm, sourceUrl) {
     try {
       pi = await stripe('POST', '/payment_intents', {
         amount: OFFERS.setup.cents, currency: 'usd', customer: customerId, payment_method: pm,
-        off_session: 'true', confirm: 'true', description: OFFERS.setup.name,
+        off_session: 'true', confirm: 'true', description: OFFERS.setup.name, statement_descriptor_suffix: STATEMENT_SUFFIX,
         metadata: { product: 'setup', funnel: 'bcommerce-slo' },
       }, { idempotencyKey: `pi-setup-${customerId}-${nonce}` });
     } catch (e) {

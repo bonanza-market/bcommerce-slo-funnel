@@ -41,6 +41,7 @@ test('blueprint checkout saves the card, records one order, fires CAPI + GHL onc
   const piCall = calls.stripe.find((c) => c.path === '/payment_intents');
   assert.equal(piCall.p.amount, '4700');
   assert.equal(piCall.p.setup_future_usage, 'off_session');
+  assert.equal(piCall.p.statement_descriptor_suffix, 'BCOMMERCE360');
   assert.equal(stripeState.customers[customerId].invoice_settings.default_payment_method, 'pm_card');
   assert.equal(db.customers[0].email, 'ada@example.com');
   assert.equal(db.customers[0].utm_campaign, '120255994876900583');
