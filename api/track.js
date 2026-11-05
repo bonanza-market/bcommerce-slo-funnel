@@ -7,7 +7,7 @@ import { verifyToken } from './_lib/token.js';
 import { ensureCustomer } from './_lib/record.js';
 import { OFFERS } from './_lib/offers.js';
 
-const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'thank-you']);
+const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you']);
 const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error']);
 
 export const POST = handler(async (request) => {

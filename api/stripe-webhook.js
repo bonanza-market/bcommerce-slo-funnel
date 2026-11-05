@@ -14,7 +14,7 @@ const customerFields = (c) => ({ email: c.email, name: c.name, phone: c.phone, s
 const handlers = {
   async 'payment_intent.succeeded'(pi) {
     const product = pi.metadata?.product;
-    if (!['blueprint', 'setup'].includes(product) || !pi.customer) return;
+    if (!['blueprint', 'setup', 'design'].includes(product) || !pi.customer) return;
     if (product === 'blueprint' && pi.payment_method) {
       const c = await stripe('GET', `/customers/${pi.customer}`);
       if (!c.invoice_settings?.default_payment_method) {

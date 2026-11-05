@@ -223,9 +223,9 @@ td.n,th.n{text-align:right}
     var prod = function (k, f2) { return (p[k] && p[k][f2]) || 0; };
     var included = (meta.campaigns || []).filter(function (c) { return c.included; });
     var spend = included.reduce(function (a, c) { return a + c.spend; }, 0);
-    var initial = ['blueprint', 'bcommerce', 'setup'].reduce(function (a, k) { return a + prod(k, 'initial_cents'); }, 0);
+    var initial = ['blueprint', 'bcommerce', 'setup', 'design'].reduce(function (a, k) { return a + prod(k, 'initial_cents'); }, 0);
     var renewal = ['bcommerce'].reduce(function (a, k) { return a + prod(k, 'renewal_cents'); }, 0);
-    var refunded = ['blueprint', 'bcommerce', 'setup'].reduce(function (a, k) { return a + prod(k, 'refunded_cents'); }, 0);
+    var refunded = ['blueprint', 'bcommerce', 'setup', 'design'].reduce(function (a, k) { return a + prod(k, 'refunded_cents'); }, 0);
     var net = initial + renewal - refunded;
     var buyers = prod('blueprint', 'buyers');
     var spendByDay = {}; (meta.daily || []).forEach(function (r) { spendByDay[r.day] = r.spend; });
@@ -235,6 +235,7 @@ td.n,th.n{text-align:right}
       visitors: step('blueprint', 'visitors'), checkouts: step('blueprint', 'checkout_starts'),
       bcViews: step('bcommerce', 'visitors'), bcBuyers: prod('bcommerce', 'buyers'),
       suViews: step('setup', 'visitors'), suBuyers: prod('setup', 'buyers'),
+      dzViews: step('design', 'visitors'), dzBuyers: prod('design', 'buyers'),
       bookViews: step('book', 'visitors'), bookings: f.bookings || 0,
       subs: f.subscriptions || {}, daily: daily, products: p, meta: meta, campaigns: f.campaigns || []
     };
@@ -298,12 +299,12 @@ td.n,th.n{text-align:right}
       'Upsells: judged after ' + RULES.upsellMinViews + ' viewers. <b>Kill or rework</b> under ' + pct(RULES.upsellKillTake) + ' take rate.',
       'Whole funnel: <b>Scale</b> at liquidation ≥ ' + pct(RULES.scaleLiquidation) + ', <b>Optimize</b> at ' + pct(RULES.watchLiquidation) + '–' + pct(RULES.scaleLiquidation) + ', <b>Fix or pause</b> below.',
       'Campaigns: <b>Kill</b> after $' + RULES.campaignKillSpend + ' spend with zero buyers; <b>Scale</b> when the campaign liquidates ≥ 100%.',
-      'Liquidation uses money from new orders only (Blueprint + first bCommerce month + Setup, minus refunds). Renewals are shown separately because ads did not buy them this period.'
+      'Liquidation uses money from new orders only (Blueprint + first bCommerce month + Setup + Custom Design, minus refunds). Renewals are shown separately because ads did not buy them this period.'
     ].map(function (t) { return '<li>' + t + '</li>'; }).join('');
   }
 
   var people = [];
-  var PRODUCT = { blueprint: '$47 Blueprint', bcommerce: '$1 bCommerce', setup: '$297 Setup' };
+  var PRODUCT = { blueprint: '$47 Blueprint', bcommerce: '$1 bCommerce', setup: '$297 Setup', design: '$199 Design' };
   function renderPeople(list) {
     people = list;
     var q = ($('peopleSearch').value || '').toLowerCase();
@@ -339,7 +340,7 @@ td.n,th.n{text-align:right}
   function renderBars(m) {
     var rows = [
       ['Blueprint visitors', m.visitors], ['Started checkout', m.checkouts], ['Bought $47 Blueprint', m.buyers],
-      ['Took $1 bCommerce', m.bcBuyers], ['Took $297 Setup', m.suBuyers]
+      ['Took $1 bCommerce', m.bcBuyers], ['Took $297 Setup', m.suBuyers], ['Took $199 Design', m.dzBuyers]
     ];
     var max = Math.max(1, rows[0][1]);
     $('bars').innerHTML = rows.map(function (r, i) {
@@ -350,12 +351,13 @@ td.n,th.n{text-align:right}
   }
 
   function renderOffers(m) {
-    var fe = frontEndVerdict(m), bc = upsellVerdict(m.bcViews, m.bcBuyers), su = upsellVerdict(m.suViews, m.suBuyers);
+    var fe = frontEndVerdict(m), bc = upsellVerdict(m.bcViews, m.bcBuyers), su = upsellVerdict(m.suViews, m.suBuyers), dz = upsellVerdict(m.dzViews, m.dzBuyers);
     var p = m.products, rev = function (k) { return ((p[k] && p[k].initial_cents) || 0) / 100; };
     var rows = [
       ['$47 Growth Blueprint', m.visitors, m.buyers, ratio(m.buyers, m.visitors), rev('blueprint'), fe],
       ['$1/mo bCommerce', m.bcViews, m.bcBuyers, ratio(m.bcBuyers, m.bcViews), rev('bcommerce'), bc],
-      ['$297 Professional Setup', m.suViews, m.suBuyers, ratio(m.suBuyers, m.suViews), rev('setup'), su]
+      ['$297 Professional Setup', m.suViews, m.suBuyers, ratio(m.suBuyers, m.suViews), rev('setup'), su],
+      ['$199 Custom Design', m.dzViews, m.dzBuyers, ratio(m.dzBuyers, m.dzViews), rev('design'), dz]
     ];
     $('offers').innerHTML = '<table><thead><tr><th>Offer</th><th class="n">Viewers</th><th class="n">Buyers</th><th class="n">Conversion / take</th><th class="n">Revenue</th><th class="n">Per viewer</th><th>Verdict</th></tr></thead><tbody>' +
       rows.map(function (r) {
@@ -370,13 +372,13 @@ td.n,th.n{text-align:right}
     var rows = (meta.campaigns || []).filter(function (c) { return c.included; }).map(function (c) {
       var f = funnel[c.id] || funnel[c.name] || Object.keys(funnel).map(function (k) { return funnel[k]; }).find(function (x) { return x.campaign.toLowerCase() === String(c.name).toLowerCase(); });
       if (f) used[f.campaign] = true;
-      return { name: c.name, spend: c.spend, ctr: c.ctr, cpc: c.cpc, visitors: f ? f.visitors : 0, buyers: f ? f.buyers : 0, bc: f ? f.bcommerce : 0, su: f ? f.setup : 0, net: f ? f.net_cents / 100 : 0, meta: true };
+      return { name: c.name, spend: c.spend, ctr: c.ctr, cpc: c.cpc, visitors: f ? f.visitors : 0, buyers: f ? f.buyers : 0, bc: f ? f.bcommerce : 0, su: f ? f.setup : 0, dz: f ? (f.design || 0) : 0, net: f ? f.net_cents / 100 : 0, meta: true };
     });
-    m.campaigns.forEach(function (f) { if (!used[f.campaign]) rows.push({ name: f.campaign === '(none)' ? '(no campaign tag)' : f.campaign + ' (not found in Meta)', spend: 0, visitors: f.visitors, buyers: f.buyers, bc: f.bcommerce, su: f.setup, net: f.net_cents / 100 }); });
+    m.campaigns.forEach(function (f) { if (!used[f.campaign]) rows.push({ name: f.campaign === '(none)' ? '(no campaign tag)' : f.campaign + ' (not found in Meta)', spend: 0, visitors: f.visitors, buyers: f.buyers, bc: f.bcommerce, su: f.setup, dz: f.design || 0, net: f.net_cents / 100 }); });
     rows.sort(function (a, b) { return b.spend - a.spend || b.net - a.net; });
     $('campSub').textContent = 'Meta spend joined to funnel orders by utm_campaign (campaign ID or name).' + (meta.match ? ' Showing campaigns whose name contains "' + meta.match + '".' : '');
     if (!rows.length) { $('campaigns').innerHTML = '<p class="note">No campaign data in this range.</p>'; return; }
-    $('campaigns').innerHTML = '<table><thead><tr><th>Campaign</th><th class="n">Spend</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">Visitors</th><th class="n">$47</th><th class="n">$1</th><th class="n">$297</th><th class="n">Cost / buyer</th><th class="n">Revenue</th><th class="n">Liquidation</th><th>Verdict</th></tr></thead><tbody>' +
+    $('campaigns').innerHTML = '<table><thead><tr><th>Campaign</th><th class="n">Spend</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">Visitors</th><th class="n">$47</th><th class="n">$1</th><th class="n">$297</th><th class="n">$199</th><th class="n">Cost / buyer</th><th class="n">Revenue</th><th class="n">Liquidation</th><th>Verdict</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var liq = ratio(r.net, r.spend), v;
         if (!r.meta) v = ['neutral', 'Not from Meta', 'Organic, untagged or another source.'];
@@ -385,7 +387,7 @@ td.n,th.n{text-align:right}
         else if (r.spend < RULES.campaignKillSpend) v = ['neutral', 'Learning', 'Under $' + RULES.campaignKillSpend + ' spent.'];
         else v = ['warning', 'Watch', ''];
         return '<tr><td><b>' + esc(r.name) + '</b></td><td class="n">' + usd(r.spend) + '</td><td class="n">' + (r.meta ? r.ctr.toFixed(2) + '%' : '–') + '</td><td class="n">' + (r.meta ? usd(r.cpc, 2) : '–') +
-          '</td><td class="n">' + r.visitors + '</td><td class="n">' + r.buyers + '</td><td class="n">' + r.bc + '</td><td class="n">' + r.su + '</td><td class="n">' + (r.buyers && r.spend ? usd(r.spend / r.buyers) : '–') +
+          '</td><td class="n">' + r.visitors + '</td><td class="n">' + r.buyers + '</td><td class="n">' + r.bc + '</td><td class="n">' + r.su + '</td><td class="n">' + r.dz + '</td><td class="n">' + (r.buyers && r.spend ? usd(r.spend / r.buyers) : '–') +
           '</td><td class="n">' + usd(r.net) + '</td><td class="n">' + pct(liq) + '</td><td>' + badge(v[0], v[1], v[2]) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }

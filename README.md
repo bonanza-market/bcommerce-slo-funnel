@@ -1,6 +1,6 @@
 # bCommerce SLO funnel
 
-$47 Growth Blueprint → $1/mo bCommerce (12 months, then $39.99/mo) → $297 Professional Setup → thank you,
+$47 Growth Blueprint → $1/mo bCommerce (12 months, then $39.99/mo) → $297 Professional Setup → $199 Custom Design (Setup buyers only) → thank you,
 plus a CEO dashboard at `/admin`.
 
 **Live:** https://slo.bcommerce360.com (GoDaddy CNAME `slo` → Vercel). Dashboard: https://slo.bcommerce360.com/admin Static pages in `public/`, Vercel functions in `api/`, data in Supabase project
@@ -10,7 +10,8 @@ plus a CEO dashboard at `/admin`.
 |---|---|---|
 | $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells |
 | $1 bCommerce | `/bcommerce` | Decline skips Setup and goes to `/thank-you` |
-| $297 Setup | `/setup` | Accept or decline → `/thank-you` |
+| $297 Setup | `/setup` | Accept → `/design`, decline → `/thank-you` |
+| $199 Custom Design | `/design` | One-click; accept or decline → `/thank-you` |
 | Thank you | `/thank-you` | Shows what was bought |
 | Dashboard | `/admin` | Password = `ADMIN_PASSWORD` |
 
@@ -65,7 +66,7 @@ Pixel + Conversions API, every event sent from both browser and server with the 
 | Event | When | event_id |
 |---|---|---|
 | PageView | every page | `pv-<page id>` |
-| ViewContent | $47 / $1 / $297 pages | `vc-<page id>` |
+| ViewContent | $47 / $1 / $297 / $199 pages | `vc-<page id>` |
 | InitiateCheckout | first checkout submit | `ic-<session>` |
 | Purchase | each paid offer | Stripe order id |
 | Subscribe | $1 bCommerce | `sub-<order id>` |

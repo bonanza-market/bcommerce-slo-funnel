@@ -93,7 +93,7 @@
   window.Funnel.wireUpsell('setup', {
     name: 'bCommerce Professional Setup',
     success: 'Professional Setup is added to your order…',
-    next: function () { return '/thank-you'; }
+    next: function (accepted) { return accepted ? '/design' : '/thank-you'; }
   });
 })();
 </script>

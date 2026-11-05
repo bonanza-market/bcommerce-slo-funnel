@@ -1,6 +1,7 @@
 // One-click upsells, charged to the card saved at checkout.
 //   offer=bcommerce -> subscription ($1/mo x 12, then renewal)
 //   offer=setup     -> one-time $297
+//   offer=design    -> one-time $199
 // If the bank asks for 3-D Secure, the browser finishes it and calls back with `confirm`.
 import { json, handler, readJson, str, HttpError } from './_lib/util.js';
 import { stripe, StripeError } from './_lib/stripe.js';
@@ -17,18 +18,19 @@ async function alreadyBought(customerId, product) {
   return rows[0];
 }
 
-async function setup(customerId, pm, nonce, confirm, sourceUrl) {
+async function oneTime(product, customerId, pm, nonce, confirm, sourceUrl) {
+  const offer = OFFERS[product];
   let pi;
   if (confirm) {
     pi = await stripe('GET', `/payment_intents/${confirm}`);
-    if (pi.customer !== customerId || pi.metadata?.product !== 'setup') throw new HttpError(400, 'Unknown payment');
+    if (pi.customer !== customerId || pi.metadata?.product !== product) throw new HttpError(400, 'Unknown payment');
   } else {
     try {
       pi = await stripe('POST', '/payment_intents', {
-        amount: OFFERS.setup.cents, currency: 'usd', customer: customerId, payment_method: pm,
-        off_session: 'true', confirm: 'true', description: OFFERS.setup.name, statement_descriptor_suffix: STATEMENT_SUFFIX,
-        metadata: { product: 'setup', funnel: 'bcommerce-slo' },
-      }, { idempotencyKey: `pi-setup-${customerId}-${nonce}` });
+        amount: offer.cents, currency: 'usd', customer: customerId, payment_method: pm,
+        off_session: 'true', confirm: 'true', description: offer.name, statement_descriptor_suffix: STATEMENT_SUFFIX,
+        metadata: { product, funnel: 'bcommerce-slo' },
+      }, { idempotencyKey: `pi-${product}-${customerId}-${nonce}` });
     } catch (e) {
       if (e instanceof StripeError && e.code === 'authentication_required' && e.paymentIntent) {
         return { requiresAction: true, clientSecret: e.paymentIntent.client_secret, confirm: e.paymentIntent.id };
@@ -39,7 +41,7 @@ async function setup(customerId, pm, nonce, confirm, sourceUrl) {
   }
   if (pi.status === 'requires_action') return { requiresAction: true, clientSecret: pi.client_secret, confirm: pi.id };
   if (pi.status !== 'succeeded') throw declined();
-  await recordOrder({ id: pi.id, customerId, product: 'setup', amountCents: pi.amount_received, livemode: pi.livemode, sourceUrl });
+  await recordOrder({ id: pi.id, customerId, product, amountCents: pi.amount_received, livemode: pi.livemode, sourceUrl });
   return { orderId: pi.id, value: pi.amount_received / 100 };
 }
 
@@ -78,7 +80,7 @@ export const POST = handler(async (request) => {
   const b = await readJson(request);
   const { customerId } = verifyToken(b.token);
   const offer = b.offer;
-  if (!['bcommerce', 'setup'].includes(offer)) throw new HttpError(400, 'Unknown offer');
+  if (!['bcommerce', 'setup', 'design'].includes(offer)) throw new HttpError(400, 'Unknown offer');
 
   const existing = await alreadyBought(customerId, offer);
   if (existing) return json({ orderId: existing.id, value: existing.amount_cents / 100, already: true });
@@ -90,8 +92,8 @@ export const POST = handler(async (request) => {
   const nonce = str(b.nonce, 40) || Date.now().toString(36);
   const confirm = str(b.confirm, 100);
   const sourceUrl = str(b.sourceUrl, 1000);
-  const result = offer === 'setup'
-    ? await setup(customerId, pm, nonce, confirm, sourceUrl)
+  const result = offer !== 'bcommerce'
+    ? await oneTime(offer, customerId, pm, nonce, confirm, sourceUrl)
     : await bcommerce(customerId, pm, nonce, confirm, sourceUrl);
   return json(result);
 });

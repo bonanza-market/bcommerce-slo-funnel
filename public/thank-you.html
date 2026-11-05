@@ -27,7 +27,7 @@
   <div class="wrap">
     <h2 class="h2">Getting Started Takes <em>60 Seconds</em></h2>
     <div class="cards3">
-      <div class="card3"><span class="num">1</span><h3>Check your inbox</h3><p>Look for your:</p><ul><li>Order receipt</li><li>Growth Blueprint intake</li><li data-if="bcommerce">bCommerce login instructions</li><li data-if="setup">Professional Setup instructions</li></ul><p>Nothing after a few minutes? Check spam and promotions, and add us to your contacts.</p></div>
+      <div class="card3"><span class="num">1</span><h3>Check your inbox</h3><p>Look for your:</p><ul><li>Order receipt</li><li>Growth Blueprint intake</li><li data-if="bcommerce">bCommerce login instructions</li><li data-if="setup">Professional Setup instructions</li><li data-if="design">Custom Design intake</li></ul><p>Nothing after a few minutes? Check spam and promotions, and add us to your contacts.</p></div>
       <div class="card3"><span class="num">2</span><h3>Use the same email you used at checkout</h3><p><b>Use the exact email address connected to your purchase.</b> Your Blueprint, bCommerce access and any services you bought are attached to it.</p><p>Not sure which email you used? It's shown on your receipt.</p></div>
       <div class="card3"><span class="num">3</span><h3>Complete your Blueprint intake</h3><p>Your Blueprint is built from what you tell us about your products, customers, channels, margins, inventory, fulfillment and technology. The sooner it's in, the sooner we start.</p></div>
     </div>
@@ -68,10 +68,10 @@
 (function () {
   if (!window.Funnel) return;
   var F = window.Funnel, st = F.state(), p = st.purchases || {};
-  var names = { blueprint: 'Personalized Growth Blueprint', bcommerce: 'bCommerce Platform', setup: 'Professional Setup' };
-  var prices = { blueprint: '$47', bcommerce: '$1/mo', setup: '$297' };
+  var names = { blueprint: 'Personalized Growth Blueprint', bcommerce: 'bCommerce Platform', setup: 'Professional Setup', design: 'Custom Design' };
+  var prices = { blueprint: '$47', bcommerce: '$1/mo', setup: '$297', design: '$199' };
   var list = document.getElementById('bought');
-  ['blueprint', 'bcommerce', 'setup'].forEach(function (k) {
+  ['blueprint', 'bcommerce', 'setup', 'design'].forEach(function (k) {
     if (!p[k]) return;
     var li = document.createElement('li');
     li.innerHTML = '<span></span><span></span>'; li.children[0].textContent = names[k]; li.children[1].textContent = prices[k];

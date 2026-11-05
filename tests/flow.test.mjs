@@ -253,3 +253,18 @@ test('phone numbers become international digits using the visitor country', asyn
   assert.equal(userData({ phone: '07700 900123', geo_country: 'GB' }).ph[0], sha('447700900123'));
   assert.equal(userData({ phone: '0044 7700 900123' }).ph[0], sha('447700900123'));
 });
+
+test('custom design upsell charges $199 off-session once, recorded as design', async () => {
+  const { token } = await buyBlueprint();
+  calls.ghl.splice(0); calls.capi.splice(0);
+  const r = await call(upsell, { token, offer: 'design', nonce: 'd1' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.value, 199);
+  const pi = Object.values(stripeState.pis).at(-1);
+  assert.equal(pi.amount, 19900); assert.equal(pi.metadata.product, 'design');
+  assert.equal((await call(upsell, { token, offer: 'design', nonce: 'd2' })).body.already, true);
+  assert.equal(db.orders.filter((o) => o.product === 'design').length, 1);
+  assert.equal(calls.ghl.at(-1).product, 'design');
+  assert.equal(calls.capi.at(-1).data[0].custom_data.content_ids[0], 'design');
+  assert.equal((await call(upsell, { token, offer: 'nope' })).status, 400);
+});
