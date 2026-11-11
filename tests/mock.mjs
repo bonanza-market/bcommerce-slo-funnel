@@ -30,7 +30,7 @@ function stripe(method, path, form, key) {
     out = res(200, c);
   } else if (method === 'POST' && path === '/payment_intents') {
     const pi = { id: id('pi'), object: 'payment_intent', amount: +p.amount, amount_received: 0, customer: p.customer, status: 'requires_payment_method',
-      client_secret: 'secret', livemode: false, payment_method: p.payment_method || null,
+      client_secret: 'secret', livemode: stripeState.livemode !== false, payment_method: p.payment_method || null,
       metadata: Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v])) };
     stripeState.pis[pi.id] = pi;
     if (p.confirm === 'true') {
@@ -51,7 +51,7 @@ function stripe(method, path, form, key) {
     const inv = { id: id('in'), amount_paid: pm === 'pm_decline' || pm === 'pm_3ds' ? 0 : price.unit_amount,
       payment_intent: { id: id('pi'), status: pm === 'pm_3ds' ? 'requires_action' : pm === 'pm_decline' ? 'requires_payment_method' : 'succeeded',
         client_secret: 'sub_secret', last_payment_error: pm === 'pm_decline' ? { message: 'Your card was declined.' } : null } };
-    const sub = { id: id('sub'), customer: p.customer, status: inv.payment_intent.status === 'succeeded' ? 'active' : 'incomplete', livemode: false,
+    const sub = { id: id('sub'), customer: p.customer, status: inv.payment_intent.status === 'succeeded' ? 'active' : 'incomplete', livemode: stripeState.livemode !== false,
       schedule: null, canceled_at: null, metadata: { product: p['metadata[product]'] }, items: { data: [{ price: { id: price.id, unit_amount: price.unit_amount } }] }, latest_invoice: inv };
     stripeState.subs[sub.id] = sub; out = res(200, sub);
   } else if (m(/^\/subscriptions\/(sub_\d+)$/)) {
@@ -122,5 +122,5 @@ globalThis.fetch = async (input, init = {}) => {
 };
 
 export function reset() {
-  Object.values(db).forEach((t) => t.splice(0)); Object.values(calls).forEach((c) => c.splice(0)); idem.clear();
+  Object.values(db).forEach((t) => t.splice(0)); Object.values(calls).forEach((c) => c.splice(0)); idem.clear(); stripeState.livemode = true;
 }

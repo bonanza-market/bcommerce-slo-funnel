@@ -31,10 +31,16 @@
   var configP = fetch('/api/config').then(function (r) { return r.json(); }).catch(function () { return {}; });
 
   // ---- Meta Pixel ----
-  function pixel() { if (window.fbq) window.fbq.apply(null, arguments); }
+  var TEST_MODE = false, CONVERSIONS = { Purchase: 1, Subscribe: 1, InitiateCheckout: 1 };
+  function pixel() {
+    if (!window.fbq) return;
+    if (TEST_MODE && arguments[0] === 'track' && CONVERSIONS[arguments[1]]) return;   // test payments never train the ads
+    window.fbq.apply(null, arguments);
+  }
   var PAGE_ID = uid();
   var OFFER_INFO = { blueprint: ['Personalized Growth Blueprint', 47], bcommerce: ['bCommerce Platform', 1], setup: ['bCommerce Professional Setup', 297], design: ['bCommerce Custom Design', 199] };
   configP.then(function (cfg) {
+    TEST_MODE = !!cfg.testMode;
     if (!cfg.pixelId) return;
     /* eslint-disable */
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');

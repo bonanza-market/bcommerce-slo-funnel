@@ -32,15 +32,17 @@ function authorized(request) {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
+const liveMode = () => String(env('STRIPE_SECRET_KEY', { required: false }) || '').startsWith('sk_live_');
+
 export const GET = handler(async (request) => {
   if (!authorized(request)) throw new HttpError(401, 'Wrong password');
   const url = new URL(request.url);
   const since = url.searchParams.get('since'), until = url.searchParams.get('until');
   if (!DATE.test(since || '') || !DATE.test(until || '') || since > until) throw new HttpError(400, 'Bad date range');
   const [funnel, meta] = await Promise.all([
-    rpc('funnel_metrics', { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString() }),
+    rpc('funnel_metrics', { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_live: liveMode() }),
     metaInsights(since, until),
   ]);
-  if (!funnel.people) funnel.people = await rpc('funnel_people', { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_limit: 500 });
-  return json({ since, until, timezone: TZ, funnel, meta, renewalCents: renewalCents() });
+  if (!funnel.people) funnel.people = await rpc('funnel_people', { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_limit: 500, p_live: liveMode() });
+  return json({ since, until, timezone: TZ, funnel, meta, renewalCents: renewalCents(), testMode: !liveMode() });
 });

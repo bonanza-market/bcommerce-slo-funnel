@@ -269,6 +269,7 @@ td.n,th.n{text-align:right}
   function render(d) {
     var m = derive(d);
     var w = [];
+    if (d.testMode) w.push('TEST MODE: Stripe is in sandbox. These numbers are test orders only (card 4242 4242 4242 4242). Real orders show again when the site is switched back to live.');
     if (d.meta && d.meta.error) w.push('Meta data unavailable: ' + d.meta.error);
     if (d.meta && d.meta.match && !d.meta.error && !(d.meta.campaigns || []).some(function (c) { return c.included; }))
       w.push('No Meta campaign with "' + d.meta.match + '" in its name has spent money in this range, so ad spend shows $0. Name the funnel campaign "Bcommerce SLO …".');

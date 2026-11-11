@@ -43,7 +43,7 @@ export const POST = handler(async (request) => {
   }, { idempotencyKey: `pi-blueprint-${session}-${customer.id}` });
 
   await Promise.all([
-    sendCapi({ eventName: 'InitiateCheckout', eventId: str(b.eventId, 80) || `ic-${session}`, customer: row,
+    pi.livemode && sendCapi({ eventName: 'InitiateCheckout', eventId: str(b.eventId, 80) || `ic-${session}`, customer: row,
       value: offer.cents / 100, contentName: offer.name, contentIds: ['blueprint'], sourceUrl: str(b.sourceUrl, 1000) || row.landing_url,
       ip, userAgent: ua, extra: { num_items: 1 } }),
     notifyGhl('checkout_started', { email, name, phone, stripe_customer_id: customer.id, product: 'blueprint',

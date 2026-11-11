@@ -33,8 +33,8 @@ export async function recordOrder({ id, customerId, product, kind = 'initial', a
     ...pick(customer), product, product_name: offer.name, amount: amountCents / 100, currency: 'usd',
     order_id: id, subscription_id: subscriptionId || null, livemode: !!livemode,
   })];
-  // Renewals happen without a site visit, so they are not ad conversions.
-  if (kind === 'initial') {
+  // Renewals and test-mode (sandbox) payments are not sent to Meta as conversions.
+  if (kind === 'initial' && livemode) {
     const base = { customer, value: amountCents / 100, contentName: offer.name, contentIds: [product], sourceUrl, orderId: id };
     tasks.push(sendCapi({ ...base, eventName: 'Purchase', eventId: id, extra: { num_items: 1 } }));
     if (product === 'bcommerce') tasks.push(sendCapi({ ...base, eventName: 'Subscribe', eventId: `sub-${id}` }));

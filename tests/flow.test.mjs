@@ -268,3 +268,13 @@ test('custom design upsell charges $199 off-session once, recorded as design', a
   assert.equal(calls.capi.at(-1).data[0].custom_data.content_ids[0], 'design');
   assert.equal((await call(upsell, { token, offer: 'nope' })).status, 400);
 });
+
+test('test-mode payments are recorded but never sent to Meta as conversions', async () => {
+  stripeState.livemode = false;
+  const { token } = await buyBlueprint('pm_card', 'tm1');
+  await call(upsell, { token, offer: 'setup', nonce: 't' });
+  assert.deepEqual(calls.capi.map((e) => e.data[0].event_name), []);
+  assert.equal(db.orders.length, 2);
+  assert.ok(db.orders.every((o) => o.livemode === false));
+  assert.deepEqual(calls.ghl.map((g) => g.livemode).filter((x) => x !== undefined), [false, false]);
+});
