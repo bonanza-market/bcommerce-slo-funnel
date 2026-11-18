@@ -150,6 +150,13 @@
     if (box && !playTracked[box.dataset.video]) { playTracked[box.dataset.video] = true; track('video_play', { video: box.dataset.video }); }
   });
   document.querySelectorAll('[data-video]').forEach(function (v) {
+    // Wistia web component: the player is already in the page; count its first play.
+    var wp = v.querySelector('wistia-player');
+    if (wp) {
+      v.style.cursor = 'auto';
+      wp.addEventListener('play', function () { if (!playTracked[v.dataset.video]) { playTracked[v.dataset.video] = true; track('video_play', { video: v.dataset.video }); } });
+      return;
+    }
     var src = v.dataset.src;
     if (src && /drive\.google\.com\/file\//.test(src)) {
       var fr = document.createElement('iframe');

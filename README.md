@@ -79,7 +79,7 @@ The browser Pixel gets the same visitor id as external_id, plus hashed email/pho
 ## Videos
 
 Set `data-src` on the `[data-video]` element in each page to the embed URL (YouTube/Vimeo/Wistia):
-`blueprint-hero` (blueprint.html), `bcommerce-hero` and `bcommerce-inside` (bcommerce.html), `setup-hero` (setup.html).
+`blueprint-hero` (blueprint.html, Wistia `imxj8bnuxf`), `bcommerce-hero` and `bcommerce-inside` (bcommerce.html), `setup-hero` (setup.html).
 
 ## Tests
 
