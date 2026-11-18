@@ -36,13 +36,13 @@ function signed(event) {
 
 beforeEach(reset);
 
-test('the $7 Bonanza seller page charges $7 and tags the variant; unknown variants pay $47', async () => {
+test('the Bonanza seller page charges $47 and tags the variant; unknown variants fall back to standard', async () => {
   const { pi, token } = await buyBlueprint('pm_card', 'sb', 'bonanza');
-  assert.equal(pi.amount, 700);
+  assert.equal(pi.amount, 4700);
   assert.equal(pi.metadata.variant, 'bonanza');
-  assert.deepEqual(db.orders.map((o) => [o.product, o.amount_cents]), [['blueprint', 700]]);
-  assert.equal(calls.capi.find((c) => c.data[0].event_name === 'Purchase').data[0].custom_data.value, 7);
-  assert.deepEqual(calls.ghl.map((g) => [g.event, g.offer_variant, g.amount]), [['checkout_started', 'bonanza', 7], ['purchase', 'bonanza', 7]]);
+  assert.deepEqual(db.orders.map((o) => [o.product, o.amount_cents]), [['blueprint', 4700]]);
+  assert.equal(calls.capi.find((c) => c.data[0].event_name === 'Purchase').data[0].custom_data.value, 47);
+  assert.deepEqual(calls.ghl.map((g) => [g.event, g.offer_variant, g.amount]), [['checkout_started', 'bonanza', 47], ['purchase', 'bonanza', 47]]);
   assert.ok(token);   // same one-click upsells afterwards
 
   reset();

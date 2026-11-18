@@ -1,4 +1,4 @@
-// Called by the browser once Stripe confirms the Blueprint payment ($47 or $7). Saves the card as the default for
+// Called by the browser once Stripe confirms the Blueprint payment ($47). Saves the card as the default for
 // the upsells, records the order and hands back the signed funnel token.
 import { json, handler, readJson, str, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';

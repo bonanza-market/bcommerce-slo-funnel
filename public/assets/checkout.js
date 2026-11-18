@@ -1,4 +1,4 @@
-/* $47 / $7 Blueprint checkout dialog: Stripe Payment Element, card saved for the one-click upsells. */
+/* $47 Blueprint checkout dialog: Stripe Payment Element, card saved for the one-click upsells. */
 (function () {
   if (!window.Funnel) return;
   var F = window.Funnel, form = document.getElementById('checkout'), btn = document.getElementById('pay');

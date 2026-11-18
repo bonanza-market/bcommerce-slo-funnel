@@ -1,4 +1,4 @@
-// Step 1: the Growth Blueprint ($47 on /blueprint, $7 on /bonanza). Creates the customer and a PaymentIntent that saves the card
+// Step 1: the Growth Blueprint ($47 on /blueprint and on /bonanza). Creates the customer and a PaymentIntent that saves the card
 // for the one-click upsells that follow.
 import { json, handler, readJson, str, attribution, clientIp, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';

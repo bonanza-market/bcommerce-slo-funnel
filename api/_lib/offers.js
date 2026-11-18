@@ -13,7 +13,7 @@ export const OFFERS = {
 // standard = /blueprint (cold traffic), bonanza = /bonanza (existing Bonanza sellers).
 export const BLUEPRINT_VARIANTS = {
   standard: { cents: 4700, label: 'Growth Blueprint ($47)' },
-  bonanza:  { cents: 700,  label: 'Bonanza Seller Blueprint ($7)' },
+  bonanza:  { cents: 4700, label: 'Bonanza Seller Blueprint ($47)' },
 };
 export function blueprintVariant(v) { return Object.hasOwn(BLUEPRINT_VARIANTS, v) ? v : 'standard'; }
 
