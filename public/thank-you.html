@@ -74,7 +74,8 @@
   ['blueprint', 'bcommerce', 'setup', 'design'].forEach(function (k) {
     if (!p[k]) return;
     var li = document.createElement('li');
-    li.innerHTML = '<span></span><span></span>'; li.children[0].textContent = names[k]; li.children[1].textContent = prices[k];
+    var price = k === 'blueprint' && p[k].value ? '$' + p[k].value : prices[k];
+    li.innerHTML = '<span></span><span></span>'; li.children[0].textContent = names[k]; li.children[1].textContent = price;
     list.appendChild(li); list.hidden = false;
   });
   document.querySelectorAll('[data-if]').forEach(function (el) { var on = !!p[el.dataset.if]; el.hidden = !on; if (!on && el.tagName === 'LI') el.remove(); });

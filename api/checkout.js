@@ -1,9 +1,9 @@
-// Step 1: the $47 Growth Blueprint. Creates the customer and a PaymentIntent that saves the card
+// Step 1: the Growth Blueprint ($47 on /blueprint, $7 on /bonanza). Creates the customer and a PaymentIntent that saves the card
 // for the one-click upsells that follow.
 import { json, handler, readJson, str, attribution, clientIp, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';
 import { insert } from './_lib/db.js';
-import { OFFERS, STATEMENT_SUFFIX } from './_lib/offers.js';
+import { OFFERS, STATEMENT_SUFFIX, BLUEPRINT_VARIANTS, blueprintVariant } from './_lib/offers.js';
 import { sendCapi, geoFromRequest } from './_lib/meta.js';
 import { notifyGhl } from './_lib/ghl.js';
 
@@ -22,6 +22,8 @@ export const POST = handler(async (request) => {
   const attr = attribution(b.attribution);
   const ip = clientIp(request), ua = str(request.headers.get('user-agent'), 400);
   const offer = OFFERS.blueprint;
+  const variant = blueprintVariant(b.variant);
+  const cents = BLUEPRINT_VARIANTS[variant].cents;
 
   const customer = await stripe('POST', '/customers', {
     email, name, phone: phone || undefined,
@@ -36,18 +38,18 @@ export const POST = handler(async (request) => {
   await insert('customers', [row], { upsert: true });
 
   const pi = await stripe('POST', '/payment_intents', {
-    amount: offer.cents, currency: 'usd', customer: customer.id,
+    amount: cents, currency: 'usd', customer: customer.id,
     setup_future_usage: 'off_session', payment_method_types: ['card'],
     description: offer.name, receipt_email: email, statement_descriptor_suffix: STATEMENT_SUFFIX,
-    metadata: { product: 'blueprint', session, funnel: 'bcommerce-slo' },
-  }, { idempotencyKey: `pi-blueprint-${session}-${customer.id}` });
+    metadata: { product: 'blueprint', variant, session, funnel: 'bcommerce-slo' },
+  }, { idempotencyKey: `pi-blueprint-${variant}-${session}-${customer.id}` });
 
   await Promise.all([
     pi.livemode && sendCapi({ eventName: 'InitiateCheckout', eventId: str(b.eventId, 80) || `ic-${session}`, customer: row,
-      value: offer.cents / 100, contentName: offer.name, contentIds: ['blueprint'], sourceUrl: str(b.sourceUrl, 1000) || row.landing_url,
+      value: cents / 100, contentName: offer.name, contentIds: ['blueprint'], sourceUrl: str(b.sourceUrl, 1000) || row.landing_url,
       ip, userAgent: ua, extra: { num_items: 1 } }),
     notifyGhl('checkout_started', { email, name, phone, stripe_customer_id: customer.id, product: 'blueprint',
-      product_name: offer.name, amount: offer.cents / 100, ...attr }),
+      product_name: offer.name, offer_variant: variant, amount: cents / 100, ...attr }),
   ]);
 
   return json({ clientSecret: pi.client_secret, paymentIntentId: pi.id });

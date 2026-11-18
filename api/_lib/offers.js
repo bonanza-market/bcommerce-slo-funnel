@@ -9,6 +9,14 @@ export const OFFERS = {
 };
 
 // Shown after the account prefix on card statements, e.g. "BINTL* BCOMMERCE360" (max 22 chars total).
+// Blueprint price by landing page. The browser only names the variant; the price is always taken from here.
+// standard = /blueprint (cold traffic), bonanza = /bonanza (existing Bonanza sellers).
+export const BLUEPRINT_VARIANTS = {
+  standard: { cents: 4700, label: 'Growth Blueprint ($47)' },
+  bonanza:  { cents: 700,  label: 'Bonanza Seller Blueprint ($7)' },
+};
+export function blueprintVariant(v) { return Object.hasOwn(BLUEPRINT_VARIANTS, v) ? v : 'standard'; }
+
 export const STATEMENT_SUFFIX = 'BCOMMERCE360';
 
 export function renewalCents() {

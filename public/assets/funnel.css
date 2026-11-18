@@ -151,6 +151,14 @@ a.cta{text-decoration:none}
 .sticky span small{display:block;font:500 12px var(--text);color:#AEB7B2}
 .sticky .cta{width:auto;min-height:48px;padding:10px 18px;font-size:15.5px}
 
+.lead+.lead{margin-top:16px}
+.faq{margin-top:32px;display:grid;gap:10px}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 20px}
+.faq summary{cursor:pointer;list-style:none;padding:18px 28px 18px 0;position:relative;font:700 16.5px/1.35 var(--display);color:var(--ink)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'+';position:absolute;right:0;top:50%;transform:translateY(-50%);font:700 22px var(--display);color:var(--mint-deep)}
+.faq details[open] summary::after{content:'\2212'}
+.faq details p{margin:0 0 18px;color:var(--ink2);font-size:15.5px}
 @media (max-width:900px){
   .hero-grid,.qgrid,.compare,.final .two{grid-template-columns:minmax(0,1fr)}
   .path{grid-template-columns:minmax(0,1fr)}

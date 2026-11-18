@@ -1,4 +1,4 @@
-// Called by the browser once Stripe confirms the $47 payment. Saves the card as the default for
+// Called by the browser once Stripe confirms the Blueprint payment ($47 or $7). Saves the card as the default for
 // the upsells, records the order and hands back the signed funnel token.
 import { json, handler, readJson, str, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';
@@ -18,7 +18,7 @@ export const POST = handler(async (request) => {
     await stripe('POST', `/customers/${pi.customer}`, { invoice_settings: { default_payment_method: pi.payment_method } });
   }
   await recordOrder({ id: pi.id, customerId: pi.customer, product: 'blueprint', amountCents: pi.amount_received,
-    livemode: pi.livemode, sourceUrl: str(b.sourceUrl, 1000) });
+    livemode: pi.livemode, sourceUrl: str(b.sourceUrl, 1000), variant: pi.metadata.variant });
 
   const customer = await ensureCustomer(pi.customer);
   return json({ token: signToken({ customerId: pi.customer, sessionId: pi.metadata.session }), orderId: pi.id,

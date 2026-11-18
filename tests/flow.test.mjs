@@ -17,8 +17,8 @@ const req = (body, headers = {}) => new Request('https://x.test/api', { method: 
 const call = async (fn, body, headers) => { const r = await fn(req(body, headers)); return { status: r.status, body: await r.json() }; };
 
 // Simulates the browser: checkout, Stripe.js confirming the card, then checkout-complete.
-async function buyBlueprint(pm = 'pm_card', session = 's1') {
-  const c = await call(checkout, { session, name: 'Ada Lovelace', email: 'ADA@example.com', phone: '+1 555 0100',
+async function buyBlueprint(pm = 'pm_card', session = 's1', variant) {
+  const c = await call(checkout, { session, variant, name: 'Ada Lovelace', email: 'ADA@example.com', phone: '+1 555 0100',
     attribution: { utm_campaign: '120255994876900583', utm_source: 'facebook' }, fbp: 'fb.1.1.1', eventId: 'ic-' + session });
   assert.equal(c.status, 200, JSON.stringify(c.body));
   const pi = stripeState.pis[c.body.paymentIntentId];
@@ -35,6 +35,21 @@ function signed(event) {
 }
 
 beforeEach(reset);
+
+test('the $7 Bonanza seller page charges $7 and tags the variant; unknown variants pay $47', async () => {
+  const { pi, token } = await buyBlueprint('pm_card', 'sb', 'bonanza');
+  assert.equal(pi.amount, 700);
+  assert.equal(pi.metadata.variant, 'bonanza');
+  assert.deepEqual(db.orders.map((o) => [o.product, o.amount_cents]), [['blueprint', 700]]);
+  assert.equal(calls.capi.find((c) => c.data[0].event_name === 'Purchase').data[0].custom_data.value, 7);
+  assert.deepEqual(calls.ghl.map((g) => [g.event, g.offer_variant, g.amount]), [['checkout_started', 'bonanza', 7], ['purchase', 'bonanza', 7]]);
+  assert.ok(token);   // same one-click upsells afterwards
+
+  reset();
+  const { pi: pi2 } = await buyBlueprint('pm_card', 'sx', 'free');
+  assert.equal(pi2.amount, 4700);
+  assert.equal(pi2.metadata.variant, 'standard');
+});
 
 test('blueprint checkout saves the card, records one order, fires CAPI + GHL once', async () => {
   const { pi, customerId } = await buyBlueprint();

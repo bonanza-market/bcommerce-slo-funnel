@@ -9,6 +9,7 @@ plus a CEO dashboard at `/admin`.
 | Page | Path | Notes |
 |---|---|---|
 | $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells |
+| $7 Bonanza seller Blueprint + checkout | `/bonanza` | Same product, $7 for existing Bonanza sellers (`variant: bonanza`); same upsells after |
 | $1 bCommerce | `/bcommerce` | Decline skips Setup and goes to `/thank-you` |
 | $297 Setup | `/setup` | Accept → `/design`, decline → `/thank-you` |
 | $199 Custom Design | `/design` | One-click; accept or decline → `/thank-you` |

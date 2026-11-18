@@ -21,7 +21,8 @@ const handlers = {
         await stripe('POST', `/customers/${pi.customer}`, { invoice_settings: { default_payment_method: pi.payment_method } });
       }
     }
-    await recordOrder({ id: pi.id, customerId: pi.customer, product, amountCents: pi.amount_received, livemode: pi.livemode });
+    await recordOrder({ id: pi.id, customerId: pi.customer, product, amountCents: pi.amount_received, livemode: pi.livemode,
+      variant: pi.metadata?.variant });
   },
 
   // Webhook payloads arrive in the endpoint's API version (newer versions moved invoice.subscription and

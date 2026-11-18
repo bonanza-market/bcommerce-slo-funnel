@@ -1,0 +1,118 @@
+/* $47 / $7 Blueprint checkout dialog: Stripe Payment Element, card saved for the one-click upsells. */
+(function () {
+  if (!window.Funnel) return;
+  var F = window.Funnel, form = document.getElementById('checkout'), btn = document.getElementById('pay');
+  if (!form) return;
+  // Price and offer variant come from the page: <body data-price-cents="4700" data-variant="standard">.
+  var CENTS = Number(document.body.dataset.priceCents || 4700), VARIANT = document.body.dataset.variant || 'standard';
+  var HOME = location.pathname;
+  var statusEl = form.querySelector('[data-buy] .status'), stripe, elements;
+
+  // ---- checkout dialog: the form only appears once someone chooses to buy ----
+  var co = document.getElementById('co'), lastFocus = null, opened = false;
+  var IC_ID = 'ic-' + F.session;
+  function openCheckout(e) {
+    if (e) e.preventDefault();
+    lastFocus = document.activeElement;
+    co.hidden = false; document.body.classList.add('co-open');
+    requestAnimationFrame(function () { co.classList.add('in'); });
+    if (!opened) {
+      opened = true;
+      F.track('checkout_start');
+      F.pixel('track', 'InitiateCheckout', { value: CENTS / 100, currency: 'USD', content_name: 'Personalized Growth Blueprint', content_ids: ['blueprint'], content_type: 'product', num_items: 1 }, { eventID: IC_ID });
+    }
+    mountStripe();
+    setTimeout(function () { document.getElementById('f-name').focus(); }, 60);
+  }
+  function closeCheckout() {
+    if (btn.getAttribute('aria-busy') === 'true') return;      // never close mid-payment
+    co.classList.remove('in'); document.body.classList.remove('co-open');
+    setTimeout(function () { co.hidden = true; }, 180);
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-open-checkout]')) openCheckout(e);
+    else if (e.target.closest('[data-close-checkout]')) closeCheckout();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (co.hidden) return;
+    if (e.key === 'Escape') closeCheckout();
+    if (e.key === 'Tab') {                                       // keep focus inside the dialog
+      var f = co.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"]), iframe');
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  function fail(msg) { F.busy(btn, false); F.showStatus(statusEl, 'bad', msg); F.track('payment_error', { message: String(msg).slice(0, 200) }); }
+
+  // Finish the order: save the card for one-click upsells, record it, fire Purchase, go to step 2.
+  var contact = {};
+  function complete(paymentIntentId) {
+    return F.post('/api/checkout-complete', { paymentIntentId: paymentIntentId, sourceUrl: location.href }).then(function (r) {
+      F.setState({ token: r.token, am: r.am || {}, contact: { name: contact.name, email: contact.email, phone: contact.phone }, purchases: {}, declined: {} });
+      F.purchased('blueprint', r.orderId, r.value, 'Personalized Growth Blueprint');
+      F.showStatus(statusEl, 'good', 'Payment received. Taking you to your next step…');
+      location.href = '/bcommerce';
+    });
+  }
+
+  // Coming back from a bank redirect (rare for cards).
+  var q = new URLSearchParams(location.search);
+  if (q.get('payment_intent') && q.get('redirect_status') === 'succeeded') {
+    openCheckout(); F.busy(btn, true, 'Confirming your payment');
+    complete(q.get('payment_intent')).catch(function (e) { fail(e.message); });
+  }
+
+  var mounting = null;
+  function mountStripe() {
+    if (mounting) return mounting;
+    mounting = F.loadStripe().then(function (s) {
+      stripe = s;
+      elements = stripe.elements({
+        mode: 'payment', amount: CENTS, currency: 'usd', setupFutureUsage: 'off_session', paymentMethodTypes: ['card'],
+        fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&display=swap' }],
+        appearance: { theme: 'stripe', variables: { colorPrimary: '#167A45', colorText: '#0E0E0E', colorDanger: '#8A1C1C',
+          fontFamily: 'Montserrat, system-ui, sans-serif', borderRadius: '10px', fontSizeBase: '16px' } }
+      });
+      var pe = elements.create('payment', { layout: 'tabs', fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } } });
+      document.getElementById('payment-element').innerHTML = '';
+      pe.mount('#payment-element');
+    }).catch(function (e) { document.getElementById('payment-element').innerHTML = ''; F.showStatus(statusEl, 'bad', e.message); btn.disabled = true; });
+    return mounting;
+  }
+  // Fetch Stripe's script once the page has settled, so the dialog opens instantly.
+  window.addEventListener('load', function () { setTimeout(function () { F.loadStripe().catch(function () {}); }, 1200); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (btn.getAttribute('aria-busy') === 'true') return;
+    var fName = document.getElementById('f-name'), fEmail = document.getElementById('f-email');
+    var name = fName.value.trim(), email = fEmail.value.trim(), phone = document.getElementById('f-phone').value.trim();
+    fName.setAttribute('aria-invalid', String(!name));
+    fEmail.setAttribute('aria-invalid', String(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)));
+    if (!name) return F.showStatus(statusEl, 'bad', 'Please enter your name.');
+    if (fEmail.getAttribute('aria-invalid') === 'true') return F.showStatus(statusEl, 'bad', 'Please enter a valid email address.');
+    if (!stripe || !elements) return F.showStatus(statusEl, 'bad', 'The payment form is still loading.');
+
+    contact = { name: name, email: email, phone: phone };
+    statusEl.hidden = true; F.busy(btn, true, 'Processing securely');
+    var eventId = IC_ID;
+
+    elements.submit().then(function (r) {
+      if (r.error) throw new Error(r.error.message);
+      return F.post('/api/checkout', { session: F.session, name: name, email: email, phone: phone, attribution: F.attribution,
+        variant: VARIANT, fbp: F.cookie('_fbp'), fbc: F.fbc(), landingUrl: F.attribution.landing || location.href, sourceUrl: location.href, eventId: eventId });
+    }).then(function (r) {
+      return stripe.confirmPayment({ elements: elements, clientSecret: r.clientSecret, redirect: 'if_required',
+        confirmParams: { return_url: location.origin + HOME,
+          payment_method_data: { billing_details: { name: name, email: email, phone: phone || null } } } });
+    }).then(function (r) {
+      if (r.error) throw new Error(r.error.message);
+      if (r.paymentIntent.status !== 'succeeded') throw new Error('Your payment is still processing. Please wait a moment and refresh.');
+      return complete(r.paymentIntent.id);
+    }).catch(function (err) { fail(err.message); });
+  });
+})();

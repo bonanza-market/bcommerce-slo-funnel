@@ -20,7 +20,7 @@ const pick = (c) => ({
   utm_content: c.utm_content, utm_term: c.utm_term,
 });
 
-export async function recordOrder({ id, customerId, product, kind = 'initial', amountCents, subscriptionId, livemode, sourceUrl }) {
+export async function recordOrder({ id, customerId, product, kind = 'initial', amountCents, subscriptionId, livemode, sourceUrl, variant }) {
   const customer = await ensureCustomer(customerId);
   const inserted = await insert('orders', [{
     id, customer_id: customerId, product, kind, amount_cents: amountCents,
@@ -32,6 +32,7 @@ export async function recordOrder({ id, customerId, product, kind = 'initial', a
   const tasks = [notifyGhl(kind === 'renewal' ? 'renewal' : 'purchase', {
     ...pick(customer), product, product_name: offer.name, amount: amountCents / 100, currency: 'usd',
     order_id: id, subscription_id: subscriptionId || null, livemode: !!livemode,
+    ...(product === 'blueprint' ? { offer_variant: variant || 'standard' } : {}),
   })];
   // Renewals and test-mode (sandbox) payments are not sent to Meta as conversions.
   if (kind === 'initial' && livemode) {
