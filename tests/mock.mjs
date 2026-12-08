@@ -88,6 +88,7 @@ function filterRows(rows, qs) {
 
 function postgrest(method, url, body, prefer = '') {
   const path = url.pathname.replace('/rest/v1/', '');
+  if (path.startsWith('rpc/')) calls.rpc = [...(calls.rpc || []), { fn: path.slice(4), body }];
   if (path === 'rpc/funnel_people') return res(200, demo ? demo.people : db.customers.map((c) => ({ ...c, products: [], paid_cents: 0,
     ghl: db.ghl_log.filter((g) => g.customer_id === c.id).map((g) => ({ id: g.id, event: g.event, ok: g.ok, status: g.status, at: g.created_at })) })));
   if (path === 'rpc/funnel_metrics') return res(200, demo ? demo.funnel(body) : { steps: {}, products: {}, daily: [], campaigns: [], bookings: db.bookings.length, subscriptions: {} });

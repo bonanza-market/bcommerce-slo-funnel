@@ -29,6 +29,7 @@
     <button class="chip" data-range="all">Since launch</button>
     <input type="date" id="since" aria-label="From"><input type="date" id="until" aria-label="To">
     <button class="chip" id="apply">Apply</button>
+    <label class="srcpick">Traffic <select id="source" aria-label="Traffic source"></select></label>
     <button class="chip" id="refresh" title="Reload the numbers for this date range">↻ Refresh</button>
     <span id="updated" style="font:500 12px var(--body);color:#AEB7B2"></span>
   </div>
@@ -47,6 +48,15 @@
   <div class="card verdict" id="verdict"></div>
 
   <div class="tiles" id="tiles"></div>
+
+  <section class="card section">
+    <div class="head">
+      <div><h2>Traffic sources</h2><p class="sub" id="srcSub">Where visitors came from and what each source earned. Click a row to see the whole dashboard for that source only.</p></div>
+    </div>
+    <div class="sharebar" id="srcBar" aria-hidden="true"></div>
+    <div class="tablewrap" id="sources"></div>
+    <p class="note">Meta ads = Facebook, Instagram and Audience Network clicks. Email = links tagged <code>utm_medium=email</code> (or <code>utm_source=email</code> / <code>ghl</code>) and visits from mail apps. Bonanza = links from bonanza.com. Direct = no tag and no referring site. Only Meta traffic carries ad spend.</p>
+  </section>
 
   <section class="card section">
     <div class="head">
@@ -147,7 +157,7 @@
 
     var liq = ratio(m.initial - m.refunded, m.spend), roas = ratio(m.net, m.spend);
     var tiles = [
-      ['Ad spend', usd(m.spend), 'Included Meta campaigns'],
+      ['Ad spend', usd(m.spend), m.paidSource ? 'Included Meta campaigns' : 'None: ' + m.sourceLabel + ' is not paid traffic'],
       ['Net revenue', usd(m.net), usd(m.initial) + ' new · ' + usd(m.renewal) + ' renewals · ' + usd(m.refunded) + ' refunded'],
       ['Liquidation', pct(liq), 'New-order revenue ÷ ad spend'],
       ['ROAS', isFinite(roas) ? roas.toFixed(2) + 'x' : '–', 'Net revenue ÷ ad spend'],
@@ -158,6 +168,7 @@
     ];
     $('tiles').innerHTML = tiles.map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
 
+    renderSources(m);
     renderPeople(d.funnel.people || [], m.cc.ghl);
     renderBars(m); renderChart(m.daily); renderDailyTable(m.daily); renderOffers(m); renderAds(); renderSubs(m);
     $('rules').innerHTML = [
@@ -169,6 +180,39 @@
       'Liquidation counts new orders only (Blueprint + first bCommerce month + Setup + Design, minus refunds). Renewals are shown separately.'
     ].map(function (t) { return '<li>' + t + '</li>'; }).join('');
   }
+
+  // ---------- traffic sources: always every source, so they can be compared ----------
+  var SRC_COLOR = { meta: '#2a78d6', bonanza: '#1f9d55', email: '#c2410c', search: '#a16207', other: '#7c3aed', direct: '#8a8f8c' };
+  function renderSources(m) {
+    var rows = (m.sources || []).map(function (s) {
+      var spend = s.source === 'meta' ? m.metaSpend : 0, net = s.net_cents / 100;
+      return { id: s.source, label: C.SOURCE_LABEL[s.source] || s.source, visitors: s.visitors, checkouts: s.checkout_starts, buyers: s.buyers,
+        bc: s.bcommerce, su: s.setup, dz: s.design, net: net, spend: spend };
+    }).sort(function (a, b) { return b.visitors - a.visitors || b.net - a.net; });
+    var total = rows.reduce(function (a, r) { return a + r.visitors; }, 0);
+    var top = rows.slice().sort(function (a, b) { return b.net - a.net; })[0];
+    $('srcSub').textContent = (total ? total.toLocaleString() + ' visitors from ' + rows.filter(function (r) { return r.visitors; }).length + ' sources' + (top && top.net ? '. Most revenue: ' + top.label + ' (' + usd(top.net) + ')' : '') + '. ' : '') +
+      'Click a row to filter the whole dashboard to that source' + (m.source !== 'all' ? ' (now showing ' + m.sourceLabel + ' only; click it again for all traffic).' : '.');
+    $('srcBar').innerHTML = rows.filter(function (r) { return r.visitors; }).map(function (r) {
+      return '<span style="width:' + (100 * r.visitors / Math.max(1, total)) + '%;background:' + (SRC_COLOR[r.id] || '#888') + '" title="' + esc(r.label + ': ' + r.visitors) + '"></span>';
+    }).join('');
+    if (!rows.length) { $('sources').innerHTML = '<p class="empty">No visits in this range yet.</p>'; return; }
+    $('sources').innerHTML = '<table><thead><tr><th>Source</th><th class="n">Visitors</th><th class="n">Share</th><th class="n">Opened checkout</th><th class="n">$47 buyers</th><th class="n">Conversion</th><th class="n">$1</th><th class="n">$297</th><th class="n">$199</th><th class="n">Revenue</th><th class="n">Per visitor</th><th class="n">Ad spend</th><th class="n">ROAS</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr class="src-row' + (r.id === m.source ? ' cur' : '') + '" data-src="' + esc(r.id) + '" tabindex="0" title="Show only ' + esc(r.label) + '"><td><b><span class="srcdot" style="background:' + (SRC_COLOR[r.id] || '#888') + '"></span>' + esc(r.label) + '</b></td>' +
+          '<td class="n">' + r.visitors.toLocaleString() + '</td><td class="n">' + pct(ratio(r.visitors, total)) + '</td><td class="n">' + r.checkouts + '</td><td class="n">' + r.buyers + '</td><td class="n">' + pct(ratio(r.buyers, r.visitors)) +
+          '</td><td class="n">' + r.bc + '</td><td class="n">' + r.su + '</td><td class="n">' + r.dz + '</td><td class="n">' + usd(r.net) + '</td><td class="n">' + (r.visitors ? usd(r.net / r.visitors, 2) : '–') +
+          '</td><td class="n">' + (r.spend ? usd(r.spend) : '–') + '</td><td class="n">' + (r.spend ? ratio(r.net, r.spend).toFixed(2) + 'x' : '–') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function pickSource(e) {
+    var tr = e.target.closest('tr[data-src]'); if (!tr) return;
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    app.setSource(lastM && lastM.source === tr.dataset.src ? 'all' : tr.dataset.src);
+  }
+  $('sources').addEventListener('click', pickSource);
+  $('sources').addEventListener('keydown', pickSource);
 
   // ---------- signups with GHL status ----------
   var people = [];
@@ -202,7 +246,7 @@
         return '<tr><td style="white-space:nowrap">' + esc(fmt.format(new Date(p.created_at))) + '</td><td><b>' + esc(p.name || '–') + '</b></td><td>' +
           (p.email ? '<a href="mailto:' + esc(p.email) + '" style="color:inherit">' + esc(p.email) + '</a>' : '–') + '</td><td style="white-space:nowrap">' + esc(p.phone || '–') +
           '</td><td>' + bought + '</td><td class="n">' + usd(p.paid_cents / 100) + '</td><td>' + ghlCell(p) +
-          '</td><td>' + esc(p.utm_source || 'direct') + '</td><td>' + esc([p.city, p.region, p.country].filter(Boolean).join(', ') || '–') + '</td></tr>';
+          '</td><td>' + esc(C.SOURCE_LABEL[p.source] || p.utm_source || 'Direct / no tag') + '</td><td>' + esc([p.city, p.region, p.country].filter(Boolean).join(', ') || '–') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
   $('people').addEventListener('click', function (e) {
@@ -213,12 +257,12 @@
       .catch(function (err) { b.textContent = 'Failed'; b.title = err.message; b.disabled = false; });
   });
   function downloadCsv() {
-    var cols = ['created_at', 'name', 'email', 'phone', 'products', 'paid', 'subscription', 'ghl', 'utm_source', 'utm_campaign', 'utm_content', 'city', 'region', 'country'];
+    var cols = ['created_at', 'name', 'email', 'phone', 'products', 'paid', 'subscription', 'ghl', 'source', 'utm_source', 'utm_campaign', 'utm_content', 'city', 'region', 'country'];
     var cell = function (v) { v = v === null || v === undefined ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var lines = [cols.join(',')].concat(people.map(function (p) {
       var ghl = (p.ghl || []).map(function (g) { return g.event + ':' + (g.ok ? 'ok' : 'failed'); }).join(' ');
       return [p.created_at, p.name, p.email, p.phone, p.products.join(' + '), (p.paid_cents / 100).toFixed(2), p.subscription || '', ghl,
-        p.utm_source, p.utm_campaign, p.utm_content, p.city, p.region, p.country].map(cell).join(',');
+        C.SOURCE_LABEL[p.source] || '', p.utm_source, p.utm_campaign, p.utm_content, p.city, p.region, p.country].map(cell).join(',');
     }));
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
@@ -282,6 +326,10 @@
   }
   function renderAds() {
     var m = lastM; if (!m) return;
+    if (!m.paidSource) {
+      $('campSub').textContent = 'Meta spend joined to funnel buyers by the IDs in each ad\'s link.';
+      $('campaigns').innerHTML = '<p class="empty">Ads only apply to Meta traffic. Switch Traffic to All traffic or Meta ads to judge campaigns.</p>'; return;
+    }
     document.querySelectorAll('[data-level]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.level === level)); });
     var rows = adRows(m, level).sort(function (a, b) { return b.spend - a.spend || b.net - a.net; });
     var meta = m.meta || {};

@@ -8,6 +8,8 @@ import { renewalCents } from '../_lib/offers.js';
 
 const TZ = 'America/Los_Angeles';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Traffic sources the dashboard can filter by (see traffic_source() in the database).
+export const SOURCES = ['meta', 'bonanza', 'email', 'search', 'other', 'direct'];
 
 // UTC instant of local midnight for a YYYY-MM-DD date in TZ (correct on DST change days).
 function offsetAt(t) {
@@ -33,12 +35,15 @@ export const GET = handler(async (request) => {
   const url = new URL(request.url);
   const since = url.searchParams.get('since'), until = url.searchParams.get('until');
   if (!DATE.test(since || '') || !DATE.test(until || '') || since > until) throw new HttpError(400, 'Bad date range');
-  const range = { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_live: liveMode() };
+  const src = url.searchParams.get('source') || 'all';
+  if (src !== 'all' && !SOURCES.includes(src)) throw new HttpError(400, 'Unknown traffic source');
+  const source = src === 'all' ? null : src;
+  const range = { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_live: liveMode(), p_source: source };
   const [funnel, meta, cc] = await Promise.all([
     rpc('funnel_metrics', range),
     metaInsights(since, until),
     rpc('command_center', range).catch((e) => ({ error: e.message })),
   ]);
-  if (!funnel.people) funnel.people = await rpc('funnel_people', { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_limit: 500, p_live: liveMode() });
-  return json({ since, until, timezone: TZ, funnel, meta, cc, renewalCents: renewalCents(), testMode: !liveMode() });
+  if (!funnel.people) funnel.people = await rpc('funnel_people', { p_from: range.p_from, p_to: range.p_to, p_limit: 500, p_live: range.p_live, p_source: source });
+  return json({ since, until, source: src, timezone: TZ, funnel, meta, cc, renewalCents: renewalCents(), testMode: !liveMode() });
 });

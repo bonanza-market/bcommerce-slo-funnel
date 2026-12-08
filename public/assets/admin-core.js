@@ -26,6 +26,11 @@
     { id: 'dz', label: 'Setup buyer → took $199 Design', target: 0.20, floor: 0.10, fix: 'Show real design examples and how long it takes.' }
   ];
 
+  // Traffic sources (same names as traffic_source() in the database). Only Meta traffic has ad spend.
+  var SOURCES = [['all', 'All traffic'], ['meta', 'Meta ads'], ['bonanza', 'Bonanza'], ['email', 'Email'], ['search', 'Google / search'], ['other', 'Other sites'], ['direct', 'Direct / no tag']];
+  var SOURCE_LABEL = {}; SOURCES.forEach(function (x) { SOURCE_LABEL[x[0]] = x[1]; });
+  var paidSource = function (src) { return !src || src === 'all' || src === 'meta'; };
+
   var $ = function (id) { return document.getElementById(id); };
   var money = function (c, d) { var v = c / 100; return (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d === undefined ? 0 : d, maximumFractionDigits: d === undefined ? 0 : d }); };
   var usd = function (v, d) { return money(Math.round(v * 100), d); };
@@ -55,12 +60,13 @@
     var step = function (k, f2) { return (s[k] && s[k][f2]) || 0; };
     var prod = function (k, f2) { return (p[k] && p[k][f2]) || 0; };
     var included = (meta.campaigns || []).filter(function (c) { return c.included; });
-    var spend = included.reduce(function (a, c) { return a + c.spend; }, 0);
+    var source = d.source || 'all', paid = paidSource(source);
+    var spend = paid ? included.reduce(function (a, c) { return a + c.spend; }, 0) : 0;
     var keys = ['blueprint', 'bcommerce', 'setup', 'design'];
     var initial = keys.reduce(function (a, k) { return a + prod(k, 'initial_cents'); }, 0);
     var renewal = prod('bcommerce', 'renewal_cents');
     var refunded = keys.reduce(function (a, k) { return a + prod(k, 'refunded_cents'); }, 0);
-    var spendByDay = {}; (meta.daily || []).forEach(function (r) { spendByDay[r.day] = r.spend; });
+    var spendByDay = {}; if (paid) (meta.daily || []).forEach(function (r) { spendByDay[r.day] = r.spend; });
     var m = {
       spend: spend, initial: initial / 100, renewal: renewal / 100, refunded: refunded / 100, net: (initial + renewal - refunded) / 100,
       buyers: prod('blueprint', 'buyers'),
@@ -70,6 +76,8 @@
       dzViews: step('design', 'visitors'), dzBuyers: prod('design', 'buyers'),
       tyViews: step('thank-you', 'visitors'),
       subs: f.subscriptions || {}, cc: cc, products: p, meta: meta, campaigns: f.campaigns || [],
+      source: source, sourceLabel: SOURCE_LABEL[source] || source, paidSource: paid, sources: f.sources || [],
+      metaSpend: included.reduce(function (a, c) { return a + c.spend; }, 0),
       days: days(d.since, d.until),
       daily: (f.daily || []).map(function (r) { return { day: r.day, visitors: r.visitors, buyers: r.buyers, net: r.net_cents / 100, spend: spendByDay[r.day] || 0 }; })
     };
@@ -98,6 +106,7 @@
   }
 
   function funnelVerdict(m) {
+    if (!m.paidSource) return ['neutral', m.sourceLabel + ' traffic only', 'This traffic has no ad spend, so there is no Scale or Kill verdict. Revenue, buyers and conversion below are for ' + m.sourceLabel + ' visitors only.'];
     if (!m.spend) return ['neutral', 'No paid traffic in this range', 'Turn on a campaign whose name matches the dashboard filter to get a verdict.'];
     var liq = (m.initial - m.refunded) / m.spend;
     if (liq >= RULES.scaleLiquidation) return ['good', 'SCALE: the funnel pays for its ads', 'Liquidation ' + pct(liq) + '. Raise budget about 20% every 3 days while liquidation holds at 100% or more.'];
@@ -126,15 +135,19 @@
 
   // ---------- sign-in, ranges, loading ----------
   function boot(onData) {
-    var key = null, lastRange = '7';
-    try { key = sessionStorage.getItem('bf_admin'); lastRange = sessionStorage.getItem('bf_range') || '7'; } catch (e) {}
+    var key = null, lastRange = '7', source = 'all';
+    try { key = sessionStorage.getItem('bf_admin'); lastRange = sessionStorage.getItem('bf_range') || '7'; source = sessionStorage.getItem('bf_source') || 'all'; } catch (e) {}
+    var srcSel = $('source');
+    if (!SOURCE_LABEL[source]) source = 'all';
+    if (srcSel) srcSel.innerHTML = SOURCES.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + '</option>'; }).join('');
     var api = { key: function () { return key; }, current: null };
 
     function load(since, until) {
       $('since').value = since; $('until').value = until;
       document.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === lastRange)); });
-      try { sessionStorage.setItem('bf_range', lastRange); } catch (e) {}
-      return fetch('/api/admin/metrics?since=' + since + '&until=' + until, { headers: { 'x-admin-key': key } })
+      try { sessionStorage.setItem('bf_range', lastRange); sessionStorage.setItem('bf_source', source); } catch (e) {}
+      if (srcSel) { srcSel.value = source; srcSel.classList.toggle('on', source !== 'all'); }
+      return fetch('/api/admin/metrics?since=' + since + '&until=' + until + (source !== 'all' ? '&source=' + source : ''), { headers: { 'x-admin-key': key } })
         .then(function (r) { return r.json().then(function (d) { if (r.status === 401) throw Object.assign(new Error(d.error), { auth: true }); if (!r.ok) throw new Error(d.error || 'Failed'); return d; }); })
         .then(function (d) { api.current = d; onData(d); $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); });
     }
@@ -161,6 +174,8 @@
     document.querySelectorAll('[data-range]').forEach(function (b) {
       b.addEventListener('click', function () { lastRange = b.dataset.range; var r = rangeFor(lastRange); load(r[0], r[1]).catch(onErr); });
     });
+    api.setSource = function (v) { source = SOURCE_LABEL[v] ? v : 'all'; return api.reload(); };
+    if (srcSel) srcSel.addEventListener('change', function () { api.setSource(srcSel.value); });
     $('apply').addEventListener('click', function () { lastRange = 'custom'; load($('since').value, $('until').value).catch(onErr); });
     $('refresh').addEventListener('click', function () {
       var b = $('refresh'); b.disabled = true; b.textContent = '↻ Refreshing…';
@@ -176,6 +191,6 @@
     return api;
   }
 
-  window.CC = { TZ: TZ, RULES: RULES, BENCH: BENCH, $: $, money: money, usd: usd, pct: pct, ratio: ratio, esc: esc, badge: badge,
+  window.CC = { TZ: TZ, RULES: RULES, BENCH: BENCH, SOURCES: SOURCES, SOURCE_LABEL: SOURCE_LABEL, $: $, money: money, usd: usd, pct: pct, ratio: ratio, esc: esc, badge: badge,
     today: today, addDays: addDays, derive: derive, steps: steps, funnelVerdict: funnelVerdict, adVerdict: adVerdict, boot: boot };
 })();

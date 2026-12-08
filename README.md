@@ -97,6 +97,10 @@ Set `data-src` on the `[data-video]` element in each page to the embed URL (YouT
 - Spend: Meta Insights API (`META_ADS_TOKEN`), only campaigns whose name contains `META_CAMPAIGN_MATCH`. Ads link with
   `utm_campaign` = campaign ID, `utm_term` = ad set ID, `utm_content` = ad ID; the dashboard joins buyers to ad sets and ads on those IDs.
 - Money: orders written from Stripe payments and webhooks (live mode only in production).
+- Traffic sources: each visitor gets one source from the first page they opened (Meta ads, Bonanza, Email, Google / search,
+  Other sites, Direct), by `traffic_source()` in the database. The **Traffic** picker next to the dates filters the whole
+  dashboard; the Traffic sources table always compares all of them. Tag email links with `utm_source=ghl&utm_medium=email`
+  so they count as Email. Database change: `supabase/migrations/20261209_traffic_sources.sql` (applied).
 - Visits: the `events` table. GHL delivery: every signal is logged in `ghl_log` with its HTTP result.
 - Database changes for the Command Center live in `supabase/migrations/20261208_command_center.sql` (additive: `ghl_log`,
   `cro_changes`, `command_center()`); apply it before deploying the code that uses it.

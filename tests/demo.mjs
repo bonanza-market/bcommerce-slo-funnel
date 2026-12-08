@@ -26,16 +26,22 @@ export function funnel() {
       { campaign: 'growth_blueprint_47', visitors: 160, buyers: 4, bcommerce: 2, setup: 0, design: 0, net_cents: 19000 },
       { campaign: '(none)', visitors: 110, buyers: 0, bcommerce: 0, setup: 0, design: 0, net_cents: 0 },
     ],
+    sources: [
+      { source: 'bonanza', visitors: 167, checkout_starts: 20, buyers: 4, bcommerce: 2, setup: 0, design: 0, net_cents: 19000 },
+      { source: 'meta', visitors: 140, checkout_starts: 3, buyers: 0, bcommerce: 0, setup: 0, design: 0, net_cents: 0 },
+      { source: 'direct', visitors: 79, checkout_starts: 7, buyers: 0, bcommerce: 0, setup: 0, design: 0, net_cents: 0 },
+      { source: 'email', visitors: 1, checkout_starts: 0, buyers: 0, bcommerce: 0, setup: 0, design: 0, net_cents: 0 },
+    ],
     subscriptions: { active: 2, mrr_cents: 200, canceled_in_range: 0 },
   };
 }
 
 const ghl = (id, event, ok = true) => ({ id, event, ok, status: ok ? 200 : 500, at: '2026-12-04T16:05:00Z' });
 export const people = [
-  { id: 'cus_s1', created_at: '2026-12-07T03:23:00Z', name: 'Sample Seller', email: 'seller1@example.com', phone: '555-0101', utm_source: 'bonanza', products: [], paid_cents: 0, ghl: [ghl('g1', 'checkout_started', false)], city: 'Austin', region: 'TX', country: 'US' },
-  { id: 'cus_s2', created_at: '2026-12-04T16:04:00Z', name: 'Sample Buyer', email: 'buyer2@example.com', phone: '555-0102', utm_source: 'bonanza', products: ['blueprint', 'bcommerce'], paid_cents: 4800, subscription: 'active', ghl: [ghl('g2', 'checkout_started'), ghl('g3', 'purchase')], city: 'Denver', region: 'CO', country: 'US' },
-  { id: 'cus_s3', created_at: '2026-12-02T02:59:00Z', name: 'Sample Shop Owner', email: 'buyer3@example.com', phone: '555-0103', utm_source: 'bonanza', products: ['blueprint'], paid_cents: 4700, ghl: [ghl('g4', 'checkout_started'), ghl('g5', 'purchase')], city: 'Tampa', region: 'FL', country: 'US' },
-  { id: 'cus_s4', created_at: '2026-11-29T02:04:00Z', name: 'Sample Visitor', email: 'lead4@example.com', phone: null, utm_source: 'fb', products: [], paid_cents: 0, ghl: [ghl('g6', 'checkout_started')], city: 'Columbus', region: 'OH', country: 'US' },
+  { id: 'cus_s1', created_at: '2026-12-07T03:23:00Z', name: 'Sample Seller', email: 'seller1@example.com', phone: '555-0101', source: 'bonanza', utm_source: 'bonanza', products: [], paid_cents: 0, ghl: [ghl('g1', 'checkout_started', false)], city: 'Austin', region: 'TX', country: 'US' },
+  { id: 'cus_s2', created_at: '2026-12-04T16:04:00Z', name: 'Sample Buyer', email: 'buyer2@example.com', phone: '555-0102', source: 'bonanza', utm_source: 'bonanza', products: ['blueprint', 'bcommerce'], paid_cents: 4800, subscription: 'active', ghl: [ghl('g2', 'checkout_started'), ghl('g3', 'purchase')], city: 'Denver', region: 'CO', country: 'US' },
+  { id: 'cus_s3', created_at: '2026-12-02T02:59:00Z', name: 'Sample Shop Owner', email: 'buyer3@example.com', phone: '555-0103', source: 'bonanza', utm_source: 'bonanza', products: ['blueprint'], paid_cents: 4700, ghl: [ghl('g4', 'checkout_started'), ghl('g5', 'purchase')], city: 'Tampa', region: 'FL', country: 'US' },
+  { id: 'cus_s4', created_at: '2026-11-29T02:04:00Z', name: 'Sample Visitor', email: 'lead4@example.com', phone: null, source: 'meta', utm_source: 'fb', products: [], paid_cents: 0, ghl: [ghl('g6', 'checkout_started')], city: 'Columbus', region: 'OH', country: 'US' },
 ];
 
 export const cc = {

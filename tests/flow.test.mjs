@@ -340,3 +340,19 @@ test('admin metrics returns Command Center extras and Meta ad set / ad levels', 
   assert.equal(d.cc.changes[0].change, 'New headline');
   assert.ok(d.cc.subscriptions && d.cc.ghl);
 });
+
+test('admin metrics filters every query by traffic source and rejects unknown sources', async () => {
+  const get = (q) => metrics(new Request('https://x.test/api/admin/metrics?since=2026-12-01&until=2026-12-08' + q, { headers: { 'x-admin-key': 'pw' } }));
+  calls.rpc = [];
+  const r = await get('&source=bonanza');
+  const d = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(d));
+  assert.equal(d.source, 'bonanza');
+  for (const fn of ['funnel_metrics', 'command_center', 'funnel_people']) {
+    assert.equal(calls.rpc.find((c) => c.fn === fn)?.body.p_source, 'bonanza', fn);
+  }
+  calls.rpc = [];
+  assert.equal((await (await get('')).json()).source, 'all');
+  assert.equal(calls.rpc.find((c) => c.fn === 'funnel_metrics').body.p_source, null);
+  assert.equal((await get('&source=tiktok')).status, 400);
+});

@@ -130,3 +130,15 @@ td.n,th.n{text-align:right}
 
 td .status{display:block;margin-top:2px}
 @media (max-width:620px){.top h1{font-size:16px}.filters input[type=date]{flex:1 1 130px}}
+
+/* traffic source filter next to the dates */
+.srcpick{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--body);color:#AEB7B2}
+.srcpick select{background:#1d201e;color:#fff;border:1px solid #3a3d3b;border-radius:999px;padding:7px 12px;font:600 13px var(--body);color-scheme:dark;cursor:pointer}
+.srcpick select.on{background:var(--mint);color:#0E0E0E;border-color:var(--mint)}
+tr.src-row{cursor:pointer}
+tr.src-row:hover td{background:var(--surface-2)}
+tr.src-row.cur td{background:color-mix(in srgb,var(--mint) 18%,transparent)}
+.srcdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.sharebar{display:flex;height:12px;border-radius:999px;overflow:hidden;margin:4px 0 14px;background:var(--grid)}
+.sharebar span{display:block;height:100%;min-width:2px}
+tr.src-row td:first-child{white-space:nowrap}
