@@ -32,9 +32,9 @@ function stripe(method, path, form, key) {
     out = res(200, c);
   } else if (method === 'POST' && path === '/payment_intents') {
     const pi = { id: id('pi'), object: 'payment_intent', amount: +p.amount, amount_received: 0, customer: p.customer, status: 'requires_payment_method',
-      client_secret: 'secret', livemode: stripeState.livemode !== false, payment_method: p.payment_method || null,
+      client_secret: null, livemode: stripeState.livemode !== false, payment_method: p.payment_method || null,
       metadata: Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v])) };
-    stripeState.pis[pi.id] = pi;
+    pi.client_secret = `${pi.id}_secret`; stripeState.pis[pi.id] = pi;
     if (p.confirm === 'true') {
       if (pi.payment_method === 'pm_decline') { pi.status = 'requires_payment_method'; out = res(402, { error: { type: 'card_error', code: 'card_declined', message: 'Your card was declined.', payment_intent: pi } }); }
       else if (pi.payment_method === 'pm_3ds') { pi.status = 'requires_action'; out = res(402, { error: { type: 'card_error', code: 'authentication_required', message: 'Auth required', payment_intent: pi } }); }

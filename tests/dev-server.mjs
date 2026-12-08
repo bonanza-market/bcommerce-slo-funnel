@@ -3,13 +3,19 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-if (process.env.MOCK) await import('./mock.mjs');
+const mock = process.env.MOCK ? await import('./mock.mjs') : null;
 const root = new URL('..', import.meta.url).pathname;
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (url.pathname === '/') { res.writeHead(302, { location: '/blueprint' }); return res.end(); }
+    // MOCK only: lets a fake Stripe.js in browser tests mark a payment as paid by card.
+    if (mock && url.pathname === '/__mock/confirm') {
+      const pi = mock.stripeState.pis[url.searchParams.get('pi')];
+      if (pi) { pi.status = 'succeeded'; pi.amount_received = pi.amount; pi.payment_method = url.searchParams.get('pm') || 'pm_card'; }
+      res.writeHead(pi ? 200 : 404, { 'content-type': 'application/json' }); return res.end(JSON.stringify(pi || {}));
+    }
     if (url.pathname.startsWith('/api/')) {
       const mod = await import(join(root, url.pathname + '.js'));
       const fn = mod[req.method]; if (!fn) { res.writeHead(405); return res.end(); }

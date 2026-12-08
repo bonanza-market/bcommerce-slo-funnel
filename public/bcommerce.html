@@ -140,8 +140,7 @@ wistia-player[media-id='hnmiefsj6m']:not(:defined){background:center / contain n
   // Setup only makes sense on top of bCommerce: a decline skips straight to the thank-you page.
   window.Funnel.wireUpsell('bcommerce', {
     name: 'bCommerce Platform',
-    success: 'bCommerce is activated. Taking you to your next step…',
-    next: function (accepted) { return accepted ? '/setup' : '/thank-you'; }
+    success: 'bCommerce is activated. Taking you to your next step…'
   });
 })();
 </script>

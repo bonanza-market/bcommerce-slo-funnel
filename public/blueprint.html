@@ -165,8 +165,8 @@
     <button type="button" class="co-x" data-close-checkout aria-label="Close checkout">&times;</button>
     <span class="eyebrow">Secure checkout</span>
     <h2 id="co-h" class="co-h">Complete Your Order</h2>
-    <div class="co-sum"><span>Personalized eCommerce<br>Growth Blueprint</span><b>$47</b></div>
-    <p class="co-note">One-time payment · No subscription</p>
+    <div class="co-sum"><span id="co-what">Personalized eCommerce<br>Growth Blueprint</span><b id="co-total">$47</b></div>
+    <p class="co-note" id="co-note">One-time payment · No subscription</p>
     <form class="form" id="checkout" novalidate>
       <div class="field"><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required></div>
       <div class="row2">
@@ -174,6 +174,26 @@
         <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
       </div>
       <div class="field"><label>Card</label><div id="payment-element"><p class="loading-note">Loading secure payment form…</p></div></div>
+      <fieldset class="bumps">
+        <legend>Add to your order? <span>(optional)</span></legend>
+        <label class="bump" for="bump-bcommerce">
+          <input type="checkbox" id="bump-bcommerce" data-bump="bcommerce" data-cents="100" data-name="bCommerce Platform" data-label="bCommerce ($1/mo)">
+          <span class="bump-body">
+            <span class="bump-top"><b>Yes! Add bCommerce for just $1 a month</b><span class="bump-price">$1/mo</span></span>
+            <span class="bump-text">Your Blueprint shows you what to fix. bCommerce is where you fix it. Run your store, sell on more sites, and get help from AI, all with one login. It can take the place of many apps you pay for now. We are so sure you will love it, we give you 12 months for $1 a month. That is our gift to you.</span>
+            <span class="bump-fine">$1 a month for 12 months, then $39.99 a month. Cancel any time.</span>
+          </span>
+        </label>
+        <label class="bump" for="bump-setup">
+          <input type="checkbox" id="bump-setup" data-bump="setup" data-cents="29700" data-name="bCommerce Professional Setup" data-label="Professional Setup ($297)">
+          <span class="bump-body">
+            <span class="bump-top"><b>Yes! Have your team set it up for me</b><span class="bump-price">$297</span></span>
+            <span class="bump-text">No time to do it yourself? Our team does the work for you. We read your Blueprint, set up your account, connect your main tools, and test your orders. Then we hand it to you, ready to go.</span>
+            <span class="bump-fine">One-time payment.</span>
+          </span>
+        </label>
+        <p class="bump-note">Boxes you tick are charged to the same card right after your Blueprint. No extra forms.</p>
+      </fieldset>
       <div data-buy>
         <button type="submit" class="cta" id="pay"><span class="lbl">Get My Growth Blueprint: $47</span></button>
         <p class="status" role="status" hidden></p>

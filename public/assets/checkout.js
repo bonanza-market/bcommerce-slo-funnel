@@ -48,14 +48,49 @@
 
   function fail(msg) { F.busy(btn, false); F.showStatus(statusEl, 'bad', msg); F.track('payment_error', { message: String(msg).slice(0, 200) }); }
 
-  // Finish the order: save the card for one-click upsells, record it, fire Purchase, go to step 2.
+  // ---- order bumps: live total + button label ----
+  var bumpBoxes = Array.prototype.slice.call(form.querySelectorAll('[data-bump]'));
+  var payLbl = btn.querySelector('.lbl'), PAY_TEXT = payLbl.textContent;
+  var totalEl = document.getElementById('co-total'), noteEl = document.getElementById('co-note'), NOTE_TEXT = noteEl ? noteEl.textContent : '';
+  function chosenBumps() { return bumpBoxes.filter(function (b) { return b.checked; }).map(function (b) { return b.dataset.bump; }); }
+  function money(c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); }
+  function refreshTotal() {
+    var picked = bumpBoxes.filter(function (b) { return b.checked; });
+    var total = CENTS + picked.reduce(function (t, b) { return t + Number(b.dataset.cents); }, 0);
+    if (totalEl) totalEl.textContent = money(total);
+    if (noteEl) noteEl.textContent = picked.length
+      ? 'Today: Blueprint ' + money(CENTS) + picked.map(function (b) { return ' + ' + b.dataset.label; }).join('') +
+        (picked.some(function (b) { return b.dataset.bump === 'bcommerce'; }) ? ' · bCommerce is then $39.99/mo after 12 months, cancel any time' : '')
+      : NOTE_TEXT;
+    if (btn.getAttribute('aria-busy') !== 'true') payLbl.textContent = picked.length ? 'Complete My Order: ' + money(total) + ' today' : PAY_TEXT;
+  }
+  bumpBoxes.forEach(function (b) {
+    b.addEventListener('change', function () { refreshTotal(); F.track(b.checked ? 'bump_on' : 'bump_off', { offer: b.dataset.bump }); });
+  });
+
+  // Finish the order: save the card for one-click upsells, record it, fire Purchase, charge any ticked bumps,
+  // then go to the next offer they have not bought yet.
   var contact = {};
-  function complete(paymentIntentId) {
+  function complete(paymentIntentId, bumps) {
     return F.post('/api/checkout-complete', { paymentIntentId: paymentIntentId, sourceUrl: location.href }).then(function (r) {
-      F.setState({ token: r.token, am: r.am || {}, contact: { name: contact.name, email: contact.email, phone: contact.phone }, purchases: {}, declined: {} });
+      F.setState({ token: r.token, am: r.am || {}, contact: { name: contact.name, email: contact.email, phone: contact.phone }, purchases: {}, declined: {}, pendingBumps: null });
       F.purchased('blueprint', r.orderId, r.value, 'Personalized Growth Blueprint');
-      F.showStatus(statusEl, 'good', 'Payment received. Taking you to your next step…');
-      location.href = '/bcommerce';
+      var failed = [];
+      var chain = Promise.resolve();
+      (bumps || []).forEach(function (offer) {
+        var box = form.querySelector('[data-bump="' + offer + '"]');
+        chain = chain.then(function () {
+          F.showStatus(statusEl, 'info', 'Blueprint paid. Adding ' + (box ? box.dataset.label : offer) + '…');
+          return F.charge(offer, box ? box.dataset.name : offer).then(function () { F.track('bump_purchase', { offer: offer }); })
+            .catch(function (e) { failed.push(offer); F.track('upsell_error', { offer: offer, bump: true, message: String(e.message).slice(0, 200) }); });
+        });
+      });
+      return chain.then(function () {
+        F.showStatus(statusEl, failed.length ? 'info' : 'good', failed.length
+          ? 'Your Blueprint is paid. We could not add one extra item, so you can try it again on the next page.'
+          : 'Payment received. Taking you to your next step…');
+        setTimeout(function () { location.href = F.nextPage(); }, failed.length ? 1800 : 300);
+      });
     });
   }
 
@@ -63,7 +98,7 @@
   var q = new URLSearchParams(location.search);
   if (q.get('payment_intent') && q.get('redirect_status') === 'succeeded') {
     openCheckout(); F.busy(btn, true, 'Confirming your payment');
-    complete(q.get('payment_intent')).catch(function (e) { fail(e.message); });
+    complete(q.get('payment_intent'), (F.state().pendingBumps || [])).catch(function (e) { fail(e.message); });
   }
 
   var mounting = null;
@@ -98,6 +133,7 @@
     if (!stripe || !elements) return F.showStatus(statusEl, 'bad', 'The payment form is still loading.');
 
     contact = { name: name, email: email, phone: phone };
+    var bumps = chosenBumps(); F.setState({ pendingBumps: bumps });
     statusEl.hidden = true; F.busy(btn, true, 'Processing securely');
     var eventId = IC_ID;
 
@@ -112,7 +148,7 @@
     }).then(function (r) {
       if (r.error) throw new Error(r.error.message);
       if (r.paymentIntent.status !== 'succeeded') throw new Error('Your payment is still processing. Please wait a moment and refresh.');
-      return complete(r.paymentIntent.id);
+      return complete(r.paymentIntent.id, bumps);
     }).catch(function (err) { fail(err.message); });
   });
 })();

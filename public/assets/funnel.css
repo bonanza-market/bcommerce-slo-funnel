@@ -249,3 +249,18 @@ body.co-open .sticky{display:none}
 }
 @media (prefers-reduced-motion: reduce){.co-back,.co-panel{transition:none}}
 .loading-note{margin:0;padding:11px 13px;border-radius:10px;background:var(--bg-soft);color:var(--ink2);font-size:14px}
+
+/* order bumps in the checkout */
+.bumps{margin:4px 0 14px;padding:0;border:0;display:grid;gap:10px}
+.bumps legend{padding:0;margin:0 0 8px;font:700 14.5px var(--text);color:var(--ink)}
+.bumps legend span{font-weight:500;color:var(--muted)}
+.bump{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:2px dashed var(--mint-deep);border-radius:12px;background:#FFFDF2;cursor:pointer;transition:background .15s,border-color .15s}
+.bump:has(input:checked){border-style:solid;background:var(--mint-soft)}
+.bump input{flex:0 0 22px;width:22px;height:22px;margin:2px 0 0;accent-color:var(--mint-deep);cursor:pointer}
+.bump-body{display:grid;gap:5px;min-width:0}
+.bump-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.bump-top b{font:700 15px/1.3 var(--text);color:var(--ink)}
+.bump-price{flex:0 0 auto;font:800 16px var(--display);color:var(--mint-deep);white-space:nowrap}
+.bump-text{font-size:14px;line-height:1.5;color:var(--ink2)}
+.bump-fine{font-size:12.5px;color:var(--muted)}
+.bump-note{margin:0;font-size:12.5px;color:var(--muted);text-align:center}

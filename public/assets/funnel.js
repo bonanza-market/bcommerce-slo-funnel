@@ -105,23 +105,43 @@
   }
   function showStatus(el, kind, text) { if (!el) return; el.className = 'status ' + kind; el.textContent = text; el.hidden = false; }
 
-  // ---- one-click upsell ----
+  // ---- one-click charges on the card saved at checkout (order bumps and upsell pages) ----
   var nonce = uid();
-  function upsell(offer, opts) {
-    var buttons = document.querySelectorAll('[data-act="accept"]');
-    var statusEls = document.querySelectorAll('[data-buy] .status');
-    if (!state.token) { statusEls.forEach(function (s) { showStatus(s, 'bad', 'We could not find your order in this browser. Please contact support.'); }); return; }
-    buttons.forEach(function (b) { busy(b, true, 'Adding to your order'); });
-    statusEls.forEach(function (s) { s.hidden = true; });
+  function charge(offer, name) {
+    if (!state.token) return Promise.reject(new Error('We could not find your order in this browser. Please contact support.'));
     var base = { token: state.token, offer: offer, nonce: nonce, sourceUrl: location.href };
-    post('/api/upsell', base).then(function (res) {
+    return post('/api/upsell', base).then(function (res) {
       if (!res.requiresAction) return res;
       return loadStripe().then(function (stripe) { return stripe.handleNextAction({ clientSecret: res.clientSecret }); })
         .then(function (r) { if (r.error) throw new Error(r.error.message); return post('/api/upsell', Object.assign({}, base, { confirm: res.confirm })); });
     }).then(function (res) {
-      if (!res.already) purchased(offer, res.orderId, res.value, opts.name);
+      if (!res.already) purchased(offer, res.orderId, res.value, name);
+      else { var p = Object.assign({}, state.purchases); p[offer] = p[offer] || { orderId: res.orderId, value: res.value, at: Date.now() }; setState({ purchases: p }); }
+      return res;
+    });
+  }
+
+  // Where a buyer goes next. Anything already bought (at checkout or on a page) is skipped; a "no thanks"
+  // ends that branch, so only people who keep buying see the next offer.
+  //   $1 bCommerce: every Blueprint buyer who has not bought or declined it
+  //   $297 Setup:   bCommerce buyers only
+  //   $199 Design:  Setup buyers only
+  function nextPage() {
+    var p = state.purchases || {}, d = state.declined || {};
+    if (!p.bcommerce && !d.bcommerce) return '/bcommerce';
+    if (p.bcommerce && !p.setup && !d.setup) return '/setup';
+    if (p.setup && !p.design && !d.design) return '/design';
+    return '/thank-you';
+  }
+
+  function upsell(offer, opts) {
+    var buttons = document.querySelectorAll('[data-act="accept"]');
+    var statusEls = document.querySelectorAll('[data-buy] .status');
+    buttons.forEach(function (b) { busy(b, true, 'Adding to your order'); });
+    statusEls.forEach(function (s) { s.hidden = true; });
+    charge(offer, opts.name).then(function () {
       statusEls.forEach(function (s) { showStatus(s, 'good', opts.success); });
-      setTimeout(function () { location.href = opts.next(true); }, 900);
+      setTimeout(function () { location.href = nextPage(); }, 900);
     }).catch(function (e) {
       track('upsell_error', { offer: offer, message: String(e.message).slice(0, 200) });
       buttons.forEach(function (b) { busy(b, false); });
@@ -136,7 +156,7 @@
       if (b.dataset.act === 'decline') {
         e.preventDefault(); track('decline', { offer: offer });
         var d = Object.assign({}, state.declined); d[offer] = true; setState({ declined: d });
-        location.href = opts.next(false);
+        location.href = nextPage();
       }
     });
   }
@@ -195,6 +215,8 @@
   // Upsell pages need the order from step 1; ?preview=1 lets you look at them without buying.
   var preview = q.get('preview') === '1';
   if (document.body.dataset.needsOrder === 'true' && !state.token && !preview) { location.replace('/blueprint'); return; }
+  // Already bought this offer (e.g. as an order bump at checkout): skip straight past it.
+  if (OFFER_INFO[STEP] && STEP !== 'blueprint' && (state.purchases || {})[STEP] && !preview) { location.replace(nextPage()); return; }
 
   // Page view (first-party + server-side Meta copy). Waits briefly for the Pixel's _fbp cookie so the
   // server event carries it; sends immediately if the visitor leaves first.
@@ -211,6 +233,6 @@
     step: STEP, session: session, attribution: attr, preview: preview,
     state: function () { return state; }, setState: setState,
     track: track, post: post, pixel: pixel, loadStripe: loadStripe, purchased: purchased,
-    busy: busy, showStatus: showStatus, wireUpsell: wireUpsell, fbc: fbc, cookie: cookie, uid: uid, config: configP
+    busy: busy, showStatus: showStatus, wireUpsell: wireUpsell, charge: charge, nextPage: nextPage, fbc: fbc, cookie: cookie, uid: uid, config: configP
   };
 })();

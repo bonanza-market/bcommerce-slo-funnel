@@ -8,14 +8,18 @@ plus a CEO dashboard at `/admin`.
 
 | Page | Path | Notes |
 |---|---|---|
-| $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells |
+| $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells. Two optional order bumps ($1/mo bCommerce, $297 Setup) are charged to the same card right after the $47 |
 | $47 Bonanza seller Blueprint + checkout | `/bonanza` | Same product and price, Bonanza seller copy (`variant: bonanza`); same upsells after |
-| $1 bCommerce | `/bcommerce` | Decline skips Setup and goes to `/thank-you` |
-| $297 Setup | `/setup` | Accept → `/design`, decline → `/thank-you` |
+| $1 bCommerce | `/bcommerce` | Skipped if bought as a bump. Decline: no Setup page |
+| $297 Setup | `/setup` | bCommerce buyers only; skipped if bought as a bump. Decline → `/thank-you` |
 | $199 Custom Design | `/design` | One-click; accept or decline → `/thank-you` |
 | Thank you | `/thank-you` | Shows what was bought |
 | Command Center | `/admin` | Password = `ADMIN_PASSWORD`. Verdict, KPIs, signups with GHL status + Resend, spend vs revenue, drop-off vs targets, offer scorecard, campaign / ad set / ad Scale-Keep-Watch-Kill, subscriptions |
 | Funnel flow & fixes | `/admin/cro` | Flow map, step whiteboard, fixes ranked by $/month, CRO change log |
+
+Routing after checkout (`nextPage()` in `public/assets/funnel.js`): show the first offer not yet bought or declined, in order
+bCommerce → Setup (bCommerce buyers) → Design (Setup buyers) → thank you. Anything bought as a bump is skipped, a page for an
+offer already bought forwards to the next one, and a "no thanks" ends that branch.
 
 Upsell pages redirect to `/blueprint` without an order; add `?preview=1` to look at them.
 
