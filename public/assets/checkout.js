@@ -138,9 +138,15 @@
       paymentMethods: { applePay: 'always', googlePay: 'always', link: 'never', paypal: 'never', amazonPay: 'never' },
       buttonType: { applePay: 'buy', googlePay: 'buy' }, buttonHeight: 48, layout: { maxColumns: 1, maxRows: 2, overflow: 'never' }
     });
+    // Stripe's pattern: keep the buttons invisible (not display:none, which can stop them loading) until it says a wallet is available.
     ece.on('ready', function (ev) {
       var m = ev.availablePaymentMethods;
-      if (m && (m.applePay || m.googlePay)) { box.hidden = false; F.track('wallet_shown', { apple: !!m.applePay, google: !!m.googlePay }); }
+      if (m && (m.applePay || m.googlePay)) { box.classList.remove('pending'); F.track('wallet_shown', { apple: !!m.applePay, google: !!m.googlePay }); }
+      else { box.parentNode && box.parentNode.removeChild(box); F.track('wallet_none', { ua: navigator.userAgent.slice(0, 160) }); }
+    });
+    ece.on('loaderror', function (ev) {
+      if (box.parentNode) box.parentNode.removeChild(box);
+      F.track('wallet_error', { message: String((ev && ev.error && ev.error.message) || 'loaderror').slice(0, 200) });
     });
     ece.on('click', function (ev) {
       F.track('wallet_click', { type: ev.expressPaymentType });
@@ -180,7 +186,7 @@
         fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } } });
       document.getElementById('payment-element').innerHTML = '';
       pe.mount('#payment-element');
-      try { mountWallets(); } catch (e) { /* card form still works without wallets */ }
+      try { mountWallets(); } catch (e) { F.track('wallet_error', { message: String(e.message).slice(0, 200) }); }  // card form still works
     }).catch(function (e) { document.getElementById('payment-element').innerHTML = ''; F.showStatus(statusEl, 'bad', e.message); btn.disabled = true; });
     return mounting;
   }

@@ -493,6 +493,7 @@ body{background:#FBFCFB;letter-spacing:-.005em}
 
 /* ---- Checkout: one-tap wallets + guarantee right under the pay button ---- */
 .wallets{margin:0 0 14px}
+.wallets.pending{position:absolute;left:24px;right:24px;visibility:hidden;pointer-events:none;margin:0}
 #wallet-buttons{min-height:48px}
 .wallets .or{display:flex;align-items:center;gap:10px;margin:14px 0 2px;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .wallets .or::before,.wallets .or::after{content:"";flex:1;height:1px;background:var(--line)}
