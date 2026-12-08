@@ -1,6 +1,6 @@
 # Meta ads: 10 avatars × 3 messages
 
-Campaign `120257535085060583` "Bcommerce SLO | $47 Blueprint | US-CA-UK-AU | 10 avatars | Purchase" (PAUSED)
+Campaign `120257535085060583` "Bcommerce SLO | $47 Blueprint | US-CA-UK-AU | 10 avatars | Purchase" (turned ON 2026-12-08 at $100/day: 10 ad sets × $10)
 
 - Objective Sales · optimise for **Purchase** (pixel 2918238891901998) · 7-day click / 1-day view · lowest cost
 - Each ad set: **$10/day**, US + CA + UK + AU, ages 25-65, Advantage audience off, Facebook + Instagram feeds, stories, reels
@@ -490,3 +490,38 @@ Ad set `120257535095710583` · E-commerce (retail) OR E-commerce websites (websi
 > $47 one time. Instant 90-day plan.
 > No leak found? $47 back, plus $100.
 
+
+## Ad IDs
+
+| Avatar | Message | Ad ID |
+|---|---|---|
+| shopify | Profit leak | `120257535195650583` |
+| shopify | Founder | `120257535195940583` |
+| shopify | 90-day plan | `120257535196150583` |
+| amazon | Profit leak | `120257535196390583` |
+| amazon | Founder | `120257535196740583` |
+| amazon | 90-day plan | `120257535197310583` |
+| etsy | Profit leak | `120257535197710583` |
+| etsy | Founder | `120257535198680583` |
+| etsy | 90-day plan | `120257535199220583` |
+| resell | Profit leak | `120257535199400583` |
+| resell | Founder | `120257535199970583` |
+| resell | 90-day plan | `120257535200240583` |
+| woo | Profit leak | `120257535200400583` |
+| woo | Founder | `120257535200630583` |
+| woo | 90-day plan | `120257535200790583` |
+| builder | Profit leak | `120257535200960583` |
+| builder | Founder | `120257535201420583` |
+| builder | 90-day plan | `120257535202880583` |
+| dropship | Profit leak | `120257535203580583` |
+| dropship | Founder | `120257535204130583` |
+| dropship | 90-day plan | `120257535204440583` |
+| pod | Profit leak | `120257535205290583` |
+| pod | Founder | `120257535206000583` |
+| pod | 90-day plan | `120257535206370583` |
+| social | Profit leak | `120257535206620583` |
+| social | Founder | `120257535207360583` |
+| social | 90-day plan | `120257535207540583` |
+| new | Profit leak | `120257535208880583` |
+| new | Founder | `120257535209120583` |
+| new | 90-day plan | `120257535209760583` |
