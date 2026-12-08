@@ -210,3 +210,16 @@ export async function metaRaw(since, until) {
   } else out.historyError = hist.reason.message;
   return out;
 }
+
+// Names of one ad, its ad set and campaign (buyer journey panel). Null when Meta isn't connected or the id is unknown.
+export async function adNames(adId) {
+  const token = env('META_ADS_TOKEN', { required: false });
+  if (!token || !/^\d{6,30}$/.test(String(adId || ''))) return null;
+  try {
+    const u = new URL(`${GRAPH}/${adId}`);
+    u.searchParams.set('fields', 'name,adset{name},campaign{name}'); u.searchParams.set('access_token', token);
+    const d = await (await withTimeout(fetch(u), 6_000)).json();
+    if (d.error) return null;
+    return { ad: d.name || null, adset: d.adset?.name || null, campaign: d.campaign?.name || null };
+  } catch { return null; }
+}

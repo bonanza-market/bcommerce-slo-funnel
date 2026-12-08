@@ -203,6 +203,16 @@
     v.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(); } });
   });
 
+  // ---- how far down the page they read (25/50/75/100%), once each per page view ----
+  var scrollMarks = [25, 50, 75, 100], scrollSent = {};
+  function onScroll() {
+    var h = document.documentElement.scrollHeight - window.innerHeight; if (h <= 0) return;
+    var p = Math.min(100, Math.round((window.scrollY / h) * 100));
+    scrollMarks.forEach(function (m) { if (p >= (m === 100 ? 95 : m) && !scrollSent[m]) { scrollSent[m] = true; track('scroll', { pct: m }); } });
+  }
+  var scrollT = null;
+  window.addEventListener('scroll', function () { if (!scrollT) scrollT = setTimeout(function () { scrollT = null; onScroll(); }, 400); }, { passive: true });
+
   // ---- sticky phone CTA once the offer card scrolls away ----
   var sticky = document.getElementById('sticky'), offerCard = document.getElementById('offer');
   if (sticky && offerCard && 'IntersectionObserver' in window) {

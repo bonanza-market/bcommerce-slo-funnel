@@ -201,3 +201,28 @@ details.ma-glossary>summary{cursor:pointer;font:700 15px var(--display)}
 .ma-body td:first-child{min-width:190px}
 .ma-body .ma-wide td:first-child{min-width:230px}
 @media (max-width:620px){.ma-body td:first-child{min-width:150px}}
+/* buyer journey panel */
+tr.person{cursor:pointer}
+tr.person:hover td,tr.person:focus td{background:color-mix(in srgb,var(--mint) 14%,transparent)}
+tr.person:focus{outline:2px solid var(--mint-deep);outline-offset:-2px}
+dialog.jr{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:0;border-radius:20px;padding:28px 30px 22px;background:var(--surface-2);color:var(--text);box-shadow:0 24px 60px rgba(0,0,0,.3)}
+dialog.jr::backdrop{background:rgba(10,12,11,.55)}
+.jr-x{position:absolute;top:18px;right:18px;width:44px;height:44px;border-radius:50%;border:0;background:var(--grid);color:var(--text);font:600 24px/1 var(--body);cursor:pointer}
+.jr h2{margin:0 52px 2px 0;font:800 26px var(--display);letter-spacing:-.01em}
+.jr-sub{margin:0 52px 14px 0;color:var(--text-2);font-size:14.5px}
+.jr-sub a{color:var(--series-1)}
+.jr-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.jr-chip{background:var(--grid);color:var(--text);border-radius:999px;padding:6px 13px;font:600 13px var(--body)}
+.jr-chip.ok{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--mint-deep)}
+.jr-chip.bad{background:color-mix(in srgb,var(--critical) 14%,transparent);color:var(--critical)}
+.jr-note{margin:0 0 8px;color:var(--muted);font-size:12.5px}
+.jr-tl{list-style:none;margin:14px 0 0;padding:0 0 0 22px;border-left:2px solid var(--grid);margin-left:8px}
+.jr-tl li{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;align-items:baseline;padding:10px 0}
+.jr-tl li::before{content:"";position:absolute;left:-30px;top:15px;width:14px;height:14px;border-radius:50%;background:var(--line)}
+.jr-tl li.paid::before{background:var(--mint-deep)}
+.jr-tl li.bad::before{background:var(--critical)}
+.jr-when{color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+.jr-what b{display:block;font:700 15px var(--display)}
+.jr-what small{display:block;color:var(--text-2);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.jr-d{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:620px){dialog.jr{padding:22px 16px 16px}.jr-tl li{grid-template-columns:minmax(0,1fr) auto}.jr-when{grid-column:1/-1;font-size:12.5px}}

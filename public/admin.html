@@ -139,7 +139,13 @@
   </details>
 </main>
 
+<dialog class="jr" id="jr" aria-labelledby="jrName">
+  <button class="jr-x" type="button" data-jr-close aria-label="Close">×</button>
+  <div id="jrBody"></div>
+</dialog>
+
 <script src="/assets/admin-core.js"></script>
+<script src="/assets/journey.js"></script>
 <script src="/assets/more-analysis.js"></script>
 <script>
 (function () {
@@ -260,7 +266,7 @@
     var rows = list.filter(function (p) { return !q || [p.name, p.email, p.phone].join(' ').toLowerCase().indexOf(q) > -1; });
     var paid = list.filter(function (p) { return p.paid_cents > 0; }).length;
     $('peopleSub').textContent = list.length + ' signups in this range · ' + paid + ' paid · ' + (list.length - paid) + ' started checkout but did not pay' +
-      (ghl ? ' · GHL: ' + ghl.sent + ' delivered, ' + ghl.failed + ' failed' : '') + '.';
+      (ghl ? ' · GHL: ' + ghl.sent + ' delivered, ' + ghl.failed + ' failed' : '') + '. Click anyone to see their journey.';
     if (!rows.length) { $('people').innerHTML = '<p class="empty">' + (list.length ? 'No match for that search.' : 'No signups in this range yet.') + '</p>'; return; }
     var fmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     $('people').innerHTML = '<table><thead><tr><th>When (LA)</th><th>Name</th><th>Email</th><th>Phone</th><th>Bought</th><th class="n">Paid</th><th>GHL</th><th>Source</th><th>Location</th></tr></thead><tbody>' +
@@ -268,18 +274,24 @@
         var bought = p.products.length ? p.products.map(function (k) { return '<span class="pill paid">' + esc(PRODUCT[k] || k) + '</span>'; }).join('') : '<span class="pill">Abandoned checkout</span>';
         if (p.refunded) bought += '<span class="pill">Refunded</span>';
         if (p.subscription && p.subscription !== 'active') bought += '<span class="pill">Sub ' + esc(p.subscription) + '</span>';
-        return '<tr><td style="white-space:nowrap">' + esc(fmt.format(new Date(p.created_at))) + '</td><td><b>' + esc(p.name || '–') + '</b></td><td>' +
+        return '<tr class="person" data-person="' + esc(p.id) + '" tabindex="0" title="Open ' + esc(p.name || 'this person') + '\'s journey"><td style="white-space:nowrap">' + esc(fmt.format(new Date(p.created_at))) + '</td><td><b>' + esc(p.name || '–') + '</b></td><td>' +
           (p.email ? '<a href="mailto:' + esc(p.email) + '" style="color:inherit">' + esc(p.email) + '</a>' : '–') + '</td><td style="white-space:nowrap">' + esc(p.phone || '–') +
           '</td><td>' + bought + '</td><td class="n">' + usd(p.paid_cents / 100) + '</td><td>' + ghlCell(p) +
           '</td><td>' + esc(C.SOURCE_LABEL[p.source] || p.utm_source || 'Direct / no tag') + '</td><td>' + esc([p.city, p.region, p.country].filter(Boolean).join(', ') || '–') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
   $('people').addEventListener('click', function (e) {
+    var row = e.target.closest('[data-person]');
+    if (row && !e.target.closest('[data-resend], a, button')) { window.Journey.open(row.dataset.person, app); return; }
     var b = e.target.closest('[data-resend]'); if (!b) return;
     b.disabled = true; b.textContent = 'Sending…';
     app.post('/api/admin/resend', { id: b.dataset.resend })
       .then(function (r) { b.textContent = r.ok ? 'Sent ✓' : 'Failed'; setTimeout(app.reload, 1200); })
       .catch(function (err) { b.textContent = 'Failed'; b.title = err.message; b.disabled = false; });
+  });
+  $('people').addEventListener('keydown', function (e) {
+    var row = e.target.closest('[data-person]');
+    if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); window.Journey.open(row.dataset.person, app); }
   });
   function downloadCsv() {
     var cols = ['created_at', 'name', 'email', 'phone', 'products', 'paid', 'subscription', 'ghl', 'source', 'utm_source', 'utm_campaign', 'utm_content', 'city', 'region', 'country'];

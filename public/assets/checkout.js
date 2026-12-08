@@ -29,7 +29,13 @@
     co.classList.remove('in'); document.body.classList.remove('co-open');
     setTimeout(function () { co.hidden = true; }, 180);
     if (lastFocus && lastFocus.focus) lastFocus.focus();
+    F.track('checkout_close');
   }
+  // Typed a valid email (once): shows in the buyer journey as "Typed their email".
+  var emailSent = false, emailEl = document.getElementById('f-email');
+  if (emailEl) emailEl.addEventListener('change', function () {
+    if (!emailSent && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailEl.value.trim())) { emailSent = true; F.track('email_typed'); }
+  });
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-open-checkout]')) openCheckout(e);
     else if (e.target.closest('[data-close-checkout]')) closeCheckout();
@@ -133,6 +139,7 @@
     if (!stripe || !elements) return F.showStatus(statusEl, 'bad', 'The payment form is still loading.');
 
     contact = { name: name, email: email, phone: phone };
+    F.track('pay_click');
     var bumps = chosenBumps(); F.setState({ pendingBumps: bumps });
     statusEl.hidden = true; F.busy(btn, true, 'Processing securely');
     var eventId = IC_ID;

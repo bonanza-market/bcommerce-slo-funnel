@@ -9,7 +9,8 @@ import { OFFERS } from './_lib/offers.js';
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you']);
 const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error',
-  'video_sound', 'video_25', 'video_50', 'video_75', 'video_95', 'scroll']);
+  'video_sound', 'video_25', 'video_50', 'video_75', 'video_95', 'scroll',
+  'email_typed', 'pay_click', 'checkout_close', 'bump_on', 'bump_off', 'bump_purchase']);
 // Meta's ad reviewers and other robots open the pages too; they are not people, so they are not counted.
 const ROBOT = /facebookexternalhit|facebookcatalog|meta-externalagent|\bbot\b|bot\/|crawler|spider|headlesschrome|lighthouse|pingdom|preview/i;
 const device = (ua) => (/mobi|android|iphone|ipod|ipad/i.test(ua) ? 'mobile' : 'desktop');
