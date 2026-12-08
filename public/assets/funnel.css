@@ -334,3 +334,10 @@ body.co-open .sticky{display:none}
 .lt-main{padding-right:34%}
 .lt figcaption{text-align:left;padding-right:40%}
 @media (max-width:640px){.lt{padding-right:18px}.lt-main{padding-right:46%}}
+/* founder story */
+.founder{background:var(--ink);color:#fff}
+.founder .h2{color:#fff}
+.founder .lead{color:rgba(255,255,255,.86)}
+.founder .lead b{color:#fff}
+.founder .founder-sig{font-weight:700;color:var(--mint);margin-top:22px}
+.founder .h2 em{color:var(--mint)}
