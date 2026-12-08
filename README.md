@@ -8,7 +8,7 @@ plus a CEO dashboard at `/admin`.
 
 | Page | Path | Notes |
 |---|---|---|
-| $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells. Two optional order bumps ($1/mo bCommerce, $297 Setup) are charged to the same card right after the $47 |
+| $47 Blueprint + checkout | `/blueprint` (`/` redirects here) | Stripe Payment Element; card saved for one-click upsells. Two optional order bumps ($1/mo bCommerce, $297 Setup) are charged to the same card right after the $47. 30-day money-back guarantee on everything bought at checkout |
 | $47 Bonanza seller Blueprint + checkout | `/bonanza` | Same product and price, Bonanza seller copy (`variant: bonanza`); same upsells after |
 | $1 bCommerce | `/bcommerce` | Skipped if bought as a bump. Decline: no Setup page |
 | $297 Setup | `/setup` | bCommerce buyers only; skipped if bought as a bump. Decline → `/thank-you` |
