@@ -341,3 +341,33 @@ body.co-open .sticky{display:none}
 .founder .lead b{color:#fff}
 .founder .founder-sig{font-weight:700;color:var(--mint);margin-top:22px}
 .founder .h2 em{color:var(--mint)}
+
+/* ---- clean mobile pass: lighter top, buy button on the first screen, tighter spacing ---- */
+.who{background:var(--bg-soft);border-bottom:1px solid var(--line)}
+.who p{margin:0;padding:9px 0;text-align:center;font:500 13.5px/1.4 var(--text);color:var(--ink2)}
+.who b{font-weight:700;color:var(--ink)}
+.hero-cta{display:none;margin:22px auto 0;max-width:420px;text-align:center}
+.hero-cta p{margin:10px 0 0;font-size:13px;color:#AEB7B2}
+@media (max-width:900px){.hero-cta{display:block}}
+@media (max-width:640px){
+  .who p{font-size:12.5px;padding:7px 0}
+  .who .who-more{display:none}
+  .hero{padding:26px 0 44px}
+  .hero h1{font-size:clamp(25px,7vw,30px);line-height:1.12;letter-spacing:-.02em}
+  .hero .sub{margin-top:14px;font-size:15.5px;line-height:1.5}
+  .hero-grid{margin-top:30px;gap:22px}
+  .vnote{font-size:13px}
+  .cta{min-height:56px;font-size:17px;padding:12px 16px}
+  .sec{padding:52px 0}
+  .h2{font-size:clamp(25px,7vw,30px);margin-bottom:12px}
+  .lead{font-size:16.5px}
+  .band{padding:30px 0}
+  .band .wrap{flex-direction:column;align-items:stretch;text-align:center;gap:16px}
+  .band .cta{width:100%}
+  .tells{gap:8px;font-size:14px}
+  .tells b{padding:7px 12px;font-size:13px}
+  .secure{font-size:12.5px}
+}
+@media (max-width:640px){.confirm .ok{font-size:14px}}
+@media (max-width:380px){.hero{padding-top:20px}.hero h1{font-size:23px}.hero .sub{font-size:14.5px;margin-top:12px}.hero-cta{margin-top:16px}.cta{font-size:16px}.sticky span{font-size:13px}}
+@media (max-width:420px){.offer .cta svg{display:none}.offer .cta{font-size:16.5px}}

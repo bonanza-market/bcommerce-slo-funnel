@@ -215,11 +215,21 @@
 
   // ---- sticky phone CTA once the offer card scrolls away ----
   var sticky = document.getElementById('sticky'), offerCard = document.getElementById('offer');
+  var heroCta = document.querySelector('.hero-cta');
   if (sticky && offerCard && 'IntersectionObserver' in window) {
+    var seen = { hero: true, offer: false, heroPast: false };
+    var paint = function () {
+      var on = !seen.offer && (heroCta ? (!seen.hero && seen.heroPast) : seen.offerPast);
+      sticky.classList.toggle('on', on); sticky.setAttribute('aria-hidden', String(!on));
+    };
     new IntersectionObserver(function (es) {
-      var off = !es[0].isIntersecting && es[0].boundingClientRect.top < 0;
-      sticky.classList.toggle('on', off); sticky.setAttribute('aria-hidden', String(!off));
+      es.forEach(function (e) {
+        if (e.target === offerCard) { seen.offer = e.isIntersecting; seen.offerPast = !e.isIntersecting && e.boundingClientRect.top < 0; }
+        else { seen.hero = e.isIntersecting; seen.heroPast = !e.isIntersecting && e.boundingClientRect.top < 0; }
+      });
+      paint();
     }).observe(offerCard);
+    if (heroCta) new IntersectionObserver(function (es) { seen.hero = es[0].isIntersecting; seen.heroPast = !es[0].isIntersecting && es[0].boundingClientRect.top < 0; paint(); }).observe(heroCta);
   }
 
   // Upsell pages need the order from step 1; ?preview=1 lets you look at them without buying.
