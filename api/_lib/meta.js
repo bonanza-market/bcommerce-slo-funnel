@@ -96,7 +96,7 @@ export async function sendCapi({ eventName, eventId, customer = {}, value, conte
 export async function metaInsights(since, until) {
   const token = env('META_ADS_TOKEN', { required: false });
   const account = env('META_AD_ACCOUNT_ID', { required: false });
-  if (!token || !account) return { error: 'Ad spend needs META_ADS_TOKEN (a token with ads_read) in Vercel', campaigns: [], daily: [] };
+  if (!token || !account) return { error: 'Ad spend needs META_ADS_TOKEN (a token with ads_read) in Vercel', campaigns: [], adsets: [], ads: [], daily: [] };
   const match = (env('META_CAMPAIGN_MATCH', { required: false }) || '').toLowerCase();
   const q = (params) => {
     const u = new URL(`${GRAPH}/${account}/insights`);
@@ -117,20 +117,44 @@ export async function metaInsights(since, until) {
   };
   try {
     const fields = 'campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc';
-    const [camps, daily] = await Promise.all([
+    const deep = 'campaign_id,campaign_name,adset_id,adset_name,spend,impressions,inline_link_clicks,actions';
+    const [camps, daily, adsets, ads, statuses] = await Promise.all([
       get(q({ level: 'campaign', fields })),
       get(q({ level: 'campaign', fields: 'campaign_id,campaign_name,spend', time_increment: '1' })),
+      get(q({ level: 'adset', fields: deep })),
+      get(q({ level: 'ad', fields: `${deep},ad_id,ad_name` })),
+      adStatuses(account, token, get).catch(() => ({})),
     ]);
     const keep = (r) => !match || String(r.campaign_name).toLowerCase().includes(match);
     const byDay = {};
     daily.filter(keep).forEach((r) => { byDay[r.date_start] = (byDay[r.date_start] || 0) + Number(r.spend); });
+    const lpv = (r) => Number((r.actions || []).find((a) => a.action_type === 'landing_page_view')?.value || 0);
+    const row = (r) => ({ campaign_id: r.campaign_id, campaign_name: r.campaign_name, adset_id: r.adset_id, adset_name: r.adset_name,
+      spend: Number(r.spend), impressions: Number(r.impressions), link_clicks: Number(r.inline_link_clicks || 0), landing_page_views: lpv(r) });
     return {
       match: match || null,
       campaigns: camps.map((r) => ({
         id: r.campaign_id, name: r.campaign_name, included: keep(r), spend: Number(r.spend),
         impressions: Number(r.impressions), clicks: Number(r.clicks), ctr: Number(r.ctr), cpc: Number(r.cpc || 0),
+        status: statuses.campaigns?.[r.campaign_id] || null,
       })),
+      adsets: adsets.filter(keep).map((r) => ({ ...row(r), id: r.adset_id, name: r.adset_name, status: statuses.adsets?.[r.adset_id] || null })),
+      ads: ads.filter(keep).map((r) => ({ ...row(r), id: r.ad_id, name: r.ad_name, status: statuses.ads?.[r.ad_id] || null })),
       daily: Object.entries(byDay).map(([day, spend]) => ({ day, spend })),
     };
-  } catch (e) { return { error: e.message, campaigns: [], daily: [] }; }
+  } catch (e) { return { error: e.message, campaigns: [], adsets: [], ads: [], daily: [] }; }
+}
+
+// Current delivery status (ACTIVE, PAUSED, ...) of every ad, ad set and campaign in the account.
+async function adStatuses(account, token, get) {
+  const u = new URL(`${GRAPH}/${account}/ads`);
+  u.searchParams.set('fields', 'id,effective_status,adset{id,effective_status},campaign{id,effective_status}');
+  u.searchParams.set('limit', '500'); u.searchParams.set('access_token', token);
+  const out = { ads: {}, adsets: {}, campaigns: {} };
+  (await get(u)).forEach((a) => {
+    out.ads[a.id] = a.effective_status;
+    if (a.adset) out.adsets[a.adset.id] = a.adset.effective_status;
+    if (a.campaign) out.campaigns[a.campaign.id] = a.campaign.effective_status;
+  });
+  return out;
 }

@@ -14,7 +14,8 @@ plus a CEO dashboard at `/admin`.
 | $297 Setup | `/setup` | Accept → `/design`, decline → `/thank-you` |
 | $199 Custom Design | `/design` | One-click; accept or decline → `/thank-you` |
 | Thank you | `/thank-you` | Shows what was bought |
-| Dashboard | `/admin` | Password = `ADMIN_PASSWORD` |
+| Command Center | `/admin` | Password = `ADMIN_PASSWORD`. Verdict, KPIs, signups with GHL status + Resend, spend vs revenue, drop-off vs targets, offer scorecard, campaign / ad set / ad Scale-Keep-Watch-Kill, subscriptions |
+| Funnel flow & fixes | `/admin/cro` | Flow map, step whiteboard, fixes ranked by $/month, CRO change log |
 
 Upsell pages redirect to `/blueprint` without an order; add `?preview=1` to look at them.
 
@@ -86,3 +87,13 @@ Set `data-src` on the `[data-video]` element in each page to the embed URL (YouT
 
 `npm test` runs the payment flow against in-memory fakes of Stripe, Supabase, Meta and GHL.
 `MOCK=1 node tests/dev-server.mjs` serves the site locally on port 4321.
+
+## Dashboard data
+
+- Spend: Meta Insights API (`META_ADS_TOKEN`), only campaigns whose name contains `META_CAMPAIGN_MATCH`. Ads link with
+  `utm_campaign` = campaign ID, `utm_term` = ad set ID, `utm_content` = ad ID; the dashboard joins buyers to ad sets and ads on those IDs.
+- Money: orders written from Stripe payments and webhooks (live mode only in production).
+- Visits: the `events` table. GHL delivery: every signal is logged in `ghl_log` with its HTTP result.
+- Database changes for the Command Center live in `supabase/migrations/20261208_command_center.sql` (additive: `ghl_log`,
+  `cro_changes`, `command_center()`); apply it before deploying the code that uses it.
+- Local preview with sample data: `MOCK=1 DEMO=1 node tests/dev-server.mjs`, then open http://localhost:4321/admin (password `pw`).

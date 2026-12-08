@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { db, calls, stripeState, reset } from './mock.mjs';
+import { db, calls, stripeState, reset, ghlState } from './mock.mjs';
 
 const { POST: checkout } = await import('../api/checkout.js');
 const { POST: complete } = await import('../api/checkout-complete.js');
@@ -10,6 +10,8 @@ const { POST: webhook } = await import('../api/stripe-webhook.js');
 const { POST: track } = await import('../api/track.js');
 const { GET: metrics, zonedMidnight } = await import('../api/admin/metrics.js');
 const { signToken } = await import('../api/_lib/token.js');
+const { POST: resend } = await import('../api/admin/resend.js');
+const { POST: addChange, PATCH: editChange } = await import('../api/admin/changes.js');
 
 const req = (body, headers = {}) => new Request('https://x.test/api', { method: 'POST', body: JSON.stringify(body),
   headers: { 'content-type': 'application/json', 'user-agent': 'test', 'x-forwarded-for': '1.2.3.4',
@@ -292,4 +294,49 @@ test('test-mode payments are recorded but never sent to Meta as conversions', as
   assert.equal(db.orders.length, 2);
   assert.ok(db.orders.every((o) => o.livemode === false));
   assert.deepEqual(calls.ghl.map((g) => g.livemode).filter((x) => x !== undefined), [false, false]);
+});
+
+test('every GHL signal is logged with its delivery result, and a failed one can be resent from the dashboard', async () => {
+  ghlState.fail = true;
+  const { customerId } = await buyBlueprint();
+  const failed = db.ghl_log.filter((g) => !g.ok);
+  assert.deepEqual(db.ghl_log.map((g) => g.event).sort(), ['checkout_started', 'purchase']);
+  assert.equal(failed.length, 2);
+  assert.ok(db.ghl_log.every((g) => g.customer_id === customerId && g.status === 500 && g.payload.email));
+
+  const purchase = db.ghl_log.find((g) => g.event === 'purchase');
+  assert.equal((await call(resend, { id: purchase.id }, { 'x-admin-key': 'nope' })).status, 401);
+  ghlState.fail = false;
+  const sent = calls.ghl.length;
+  const r = await call(resend, { id: purchase.id }, { 'x-admin-key': 'pw' });
+  assert.equal(r.status, 200); assert.equal(r.body.ok, true);
+  const again = calls.ghl[sent];
+  assert.equal(again.event, 'purchase'); assert.equal(again.order_id, purchase.payload.order_id); assert.ok(again.resent_at);
+  const log = db.ghl_log.at(-1);
+  assert.equal(log.ok, true); assert.equal(log.resend_of, purchase.id);
+  assert.equal((await call(resend, { id: 'missing' }, { 'x-admin-key': 'pw' })).status, 404);
+});
+
+test('CRO change log: password, required fields, add, then record the result', async () => {
+  const H = { 'x-admin-key': 'pw' };
+  assert.equal((await call(addChange, { live_on: '2026-12-08', page: '/blueprint', change: 'x' }, { 'x-admin-key': 'no' })).status, 401);
+  assert.equal((await call(addChange, { live_on: 'today', page: '/blueprint', change: 'x' }, H)).status, 400);
+  assert.equal((await call(addChange, { live_on: '2026-12-08', page: '/blueprint' }, H)).status, 400);
+  const a = await call(addChange, { live_on: '2026-12-08', page: 'Checkout', change: 'Email first, then card', why: '80% leave checkout' }, H);
+  assert.equal(a.status, 200);
+  assert.equal(db.cro_changes[0].change, 'Email first, then card');
+  const patch = (body, h) => editChange(new Request('https://x.test/api', { method: 'PATCH', body: JSON.stringify(body), headers: h }));
+  assert.equal((await patch({ id: a.body.id, result: 'close rate 20% -> 31%' }, H)).status, 200);
+  assert.equal(db.cro_changes[0].result, 'close rate 20% -> 31%');
+  assert.equal((await patch({ id: 'nope', result: 'x' }, H)).status, 404);
+});
+
+test('admin metrics returns Command Center extras and Meta ad set / ad levels', async () => {
+  await call(addChange, { live_on: '2026-12-08', page: '/blueprint', change: 'New headline' }, { 'x-admin-key': 'pw' });
+  const r = await metrics(new Request('https://x.test/api/admin/metrics?since=2026-12-01&until=2026-12-08', { headers: { 'x-admin-key': 'pw' } }));
+  const d = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(d));
+  assert.deepEqual(d.meta.adsets, []); assert.deepEqual(d.meta.ads, []);
+  assert.equal(d.cc.changes[0].change, 'New headline');
+  assert.ok(d.cc.subscriptions && d.cc.ghl);
 });

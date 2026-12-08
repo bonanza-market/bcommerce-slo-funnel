@@ -1,7 +1,9 @@
 // In-memory fakes for Stripe, Supabase PostgREST, Meta CAPI and the GHL webhook,
 // installed by replacing globalThis.fetch. Only the calls the app makes are implemented.
 export const calls = { stripe: [], capi: [], ghl: [] };
-export const db = { events: [], customers: [], orders: [], subscriptions: [], bookings: [], webhook_events: [] };
+export const ghlState = { fail: false };
+export const db = { events: [], customers: [], orders: [], subscriptions: [], bookings: [], webhook_events: [], ghl_log: [], cro_changes: [] };
+const demo = process.env.DEMO ? await import('./demo.mjs') : null;
 export const stripeState = { customers: {}, pis: {}, prices: [], subs: {}, schedules: {}, n: 0 };
 const id = (p) => `${p}_${++stripeState.n}`;
 const idem = new Map();
@@ -86,8 +88,12 @@ function filterRows(rows, qs) {
 
 function postgrest(method, url, body, prefer = '') {
   const path = url.pathname.replace('/rest/v1/', '');
-  if (path === 'rpc/funnel_people') return res(200, []);
-  if (path === 'rpc/funnel_metrics') return res(200, { steps: {}, products: {}, daily: [], campaigns: [], bookings: db.bookings.length, subscriptions: {} });
+  if (path === 'rpc/funnel_people') return res(200, demo ? demo.people : db.customers.map((c) => ({ ...c, products: [], paid_cents: 0,
+    ghl: db.ghl_log.filter((g) => g.customer_id === c.id).map((g) => ({ id: g.id, event: g.event, ok: g.ok, status: g.status, at: g.created_at })) })));
+  if (path === 'rpc/funnel_metrics') return res(200, demo ? demo.funnel(body) : { steps: {}, products: {}, daily: [], campaigns: [], bookings: db.bookings.length, subscriptions: {} });
+  if (path === 'rpc/command_center') return res(200, demo ? { ...demo.cc, changes: [...db.cro_changes].reverse() } : { adsets: [], ads: [], payment_errors: 0,
+    subscriptions: { by_status: {}, list: [], mrr_cents: 0, new_in_range: 0, canceled_in_range: 0 },
+    ghl: { sent: db.ghl_log.filter((g) => g.ok).length, failed: db.ghl_log.filter((g) => !g.ok).length }, changes: [...db.cro_changes].reverse() });
   const table = db[path];
   if (!table) return res(404, { message: 'no table ' + path });
   if (method === 'GET') return res(200, filterRows(table, url.searchParams));
@@ -100,7 +106,7 @@ function postgrest(method, url, body, prefer = '') {
         if (prefer.includes('merge-duplicates')) { Object.assign(existing, row); out.push(existing); }
         else if (prefer.includes('ignore-duplicates')) continue;
         else return res(409, { message: 'duplicate key' });
-      } else { const r = { id: pk ?? table.length + 1, created_at: new Date().toISOString(), refunded_cents: 0, ...row }; table.push(r); out.push(r); }
+      } else { const r = { id: pk ?? table.length + 1, created_at: new Date().toISOString(), ...(path === 'orders' ? { refunded_cents: 0 } : {}), ...row }; table.push(r); out.push(r); }
     }
     return res(201, out);
   }
@@ -116,11 +122,16 @@ globalThis.fetch = async (input, init = {}) => {
     return stripe(method, url.pathname.replace('/v1', ''), form, init.headers?.['idempotency-key']);
   }
   if (url.host === 'db.test') return postgrest(method, url, init.body ? JSON.parse(init.body) : undefined, init.headers?.prefer);
+  if (url.host === 'graph.facebook.com' && method === 'GET') {
+    if (url.pathname.endsWith('/ads')) return res(200, { data: demo ? demo.adStatuses : [] });
+    const level = url.searchParams.get('level'), daily = url.searchParams.get('time_increment');
+    return res(200, { data: demo ? demo.insights(level, !!daily, JSON.parse(url.searchParams.get('time_range'))) : [] });
+  }
   if (url.host === 'graph.facebook.com') { calls.capi.push(JSON.parse(init.body)); return res(200, { events_received: 1 }); }
-  if (url.host === 'ghl.test') { calls.ghl.push(JSON.parse(init.body)); return res(200, {}); }
+  if (url.host === 'ghl.test') { calls.ghl.push(JSON.parse(init.body)); return ghlState.fail ? res(500, {}) : res(200, {}); }
   return realFetch(input, init);
 };
 
 export function reset() {
-  Object.values(db).forEach((t) => t.splice(0)); Object.values(calls).forEach((c) => c.splice(0)); idem.clear(); stripeState.livemode = true;
+  Object.values(db).forEach((t) => t.splice(0)); Object.values(calls).forEach((c) => c.splice(0)); idem.clear(); stripeState.livemode = true; ghlState.fail = false;
 }

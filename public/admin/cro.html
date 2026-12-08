@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Funnel Flow and Fixes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body>
+
+<div class="top"><div class="in">
+  <h1 style="display:flex;align-items:center;gap:12px"><img src="/assets/logo-white.png" alt="bCommerce360" style="height:22px;width:auto"><span style="color:#AEB7B2;font-weight:600">|</span> Funnel <span>Flow &amp; Fixes</span></h1>
+  <nav class="nav" aria-label="Dashboard pages">
+    <a href="/admin">Command Center</a>
+    <a href="/admin/cro" aria-current="page">Funnel flow &amp; fixes</a>
+    <button class="chip" id="theme" type="button" title="Switch light / dark / auto">Theme: Auto</button>
+  </nav>
+  <div class="filters" id="filters" hidden>
+    <button class="chip" data-range="today">Today</button>
+    <button class="chip" data-range="yesterday">Yesterday</button>
+    <button class="chip" data-range="7">7 days</button>
+    <button class="chip" data-range="14">14 days</button>
+    <button class="chip" data-range="30">30 days</button>
+    <button class="chip" data-range="month">This month</button>
+    <button class="chip" data-range="all">Since launch</button>
+    <input type="date" id="since" aria-label="From"><input type="date" id="until" aria-label="To">
+    <button class="chip" id="apply">Apply</button>
+    <button class="chip" id="refresh" title="Reload the numbers for this date range">↻ Refresh</button>
+    <span id="updated" style="font:500 12px var(--body);color:#AEB7B2"></span>
+  </div>
+</div></div>
+
+<form class="card login" id="login">
+  <h2>Sign in</h2>
+  <p class="sub" style="margin:0">Enter the dashboard password.</p>
+  <input type="password" id="pw" autocomplete="current-password" aria-label="Password" required>
+  <p class="err" id="loginErr"></p>
+  <button class="btn" type="submit">Open dashboard</button>
+</form>
+
+<main class="main" id="app" hidden>
+  <div id="warnings"></div>
+
+  <section class="card section">
+    <div class="head">
+      <div><h2>Funnel Flow Map</h2><p class="sub" id="flowSub">Every page, every Yes and No, with how many people took each path in this range.</p></div>
+    </div>
+    <div class="flow flowwrap" id="flow"></div>
+  </section>
+
+  <section class="card section">
+    <h2>Step whiteboard</h2>
+    <p class="sub">One card per page: what it asks for, how it is doing against its target, and the next thing to test.</p>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section class="card section">
+    <h2>Fixes ranked by dollars a month</h2>
+    <p class="sub">If a step reached its target with this range's traffic, this is the extra money a month. Biggest first. Change one thing at a time.</p>
+    <div id="fixes"></div>
+    <p class="note" id="fixNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>Change log</h2>
+    <p class="sub">Log every live page change on the day it goes live, then add the result after about a week.</p>
+    <form class="form" id="changeForm">
+      <label>Live on<input type="date" id="cDate" required></label>
+      <label>Page<select id="cPage" required>
+        <option>/blueprint</option><option>/bonanza</option><option>Checkout</option><option>/bcommerce ($1)</option>
+        <option>/setup ($297)</option><option>/design ($199)</option><option>/thank-you</option><option>Meta ads</option><option>GHL emails</option><option>Other</option>
+      </select></label>
+      <label class="wide">What changed<input id="cChange" maxlength="1000" required placeholder="e.g. Checkout asks for email first"></label>
+      <label class="wide">Why<input id="cWhy" maxlength="1000" placeholder="e.g. 80% of people who open checkout leave"></label>
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <p class="err" id="changeErr"></p>
+    <div class="tablewrap" id="changes"></div>
+  </section>
+</main>
+
+<script src="/assets/admin-core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.CC, $ = C.$, usd = C.usd, pct = C.pct, ratio = C.ratio, esc = C.esc, badge = C.badge;
+  var lastM = null;
+  var app = C.boot(render);
+  $('cDate').value = C.today();
+
+  function render(d) {
+    var m = C.derive(d); lastM = m;
+    var w = [];
+    if (d.testMode) w.push('TEST MODE: Stripe is in sandbox. These numbers are test orders only.');
+    if (d.cc && d.cc.error) w.push('Some numbers are unavailable: ' + d.cc.error);
+    $('warnings').innerHTML = w.map(function (t) { return '<div class="warnbox">' + esc(t) + '</div>'; }).join('');
+    $('flowSub').textContent = 'Every page, every Yes and No, with how many people took each path from ' + d.since + ' to ' + d.until + ' (' + m.days + ' days).';
+    drawFlow(m); renderBoard(m); renderFixes(m); renderChanges((d.cc && d.cc.changes) || []);
+  }
+
+  // ---------- flow map: one spine of pages, exits and No paths on the right ----------
+  function drawFlow(m) {
+    var host = $('flow');
+    var W = Math.max(300, host.clientWidth || 700), narrow = W < 520;
+    var nodeW = Math.min(330, Math.round(W * (narrow ? 0.64 : 0.56))), x0 = 4, gapX = Math.max(26, Math.min(70, W * 0.06)), rx = x0 + nodeW + gapX, sideW = Math.max(110, W - rx - 4);
+    var rowH = 92, nodeH = 58, top = 6;
+    var nodes = [
+      { t: 'Blueprint page', u: '/blueprint · /bonanza', n: m.visitors, unit: 'visitors' },
+      { t: 'Checkout opened', u: 'Card form', n: m.checkouts, unit: 'people' },
+      { t: 'Paid $47 Blueprint', u: 'Card saved for one click', n: m.buyers, unit: 'buyers' },
+      { t: '$1/mo bCommerce', u: '/bcommerce', n: m.bcViews, unit: 'saw the offer', yes: m.bcBuyers },
+      { t: '$297 Setup', u: '/setup', n: m.suViews, unit: 'saw the offer', yes: m.suBuyers },
+      { t: '$199 Design', u: '/design', n: m.dzViews, unit: 'saw the offer', yes: m.dzBuyers },
+      { t: 'Thank you', u: '/thank-you · downloads', n: m.tyViews, unit: 'reached it' }
+    ];
+    var side = [
+      { i: 0, short: 'Left', label: 'Left the page', n: Math.max(0, m.visitors - m.checkouts) },
+      { i: 1, short: 'Left unpaid', label: 'Left checkout unpaid', n: Math.max(0, m.checkouts - m.buyers), bad: true },
+      { i: 3, short: 'Said no', label: 'No → Thank you', n: Math.max(0, m.bcViews - m.bcBuyers) },
+      { i: 4, short: 'Said no', label: 'No → Thank you', n: Math.max(0, m.suViews - m.suBuyers) },
+      { i: 5, short: 'Said no', label: 'No → Thank you', n: Math.max(0, m.dzViews - m.dzBuyers) }
+    ];
+    var H = top + rowH * (nodes.length - 1) + nodeH + 6;
+    var y = function (i) { return top + i * rowH; };
+    var cx = x0 + nodeW / 2;
+    var g = '';
+    // spine arrows with the share that moved on
+    for (var i = 0; i < nodes.length - 1; i++) {
+      var from = nodes[i], to = nodes[i + 1];
+      var moved = from.yes !== undefined ? from.yes : to.n;
+      var label = i === 2 ? 'next page' : (from.yes !== undefined ? 'Yes ' : '') + moved + (from.n ? ' · ' + pct(moved / from.n) : '');
+      if (i === 5) label = 'Yes ' + m.dzBuyers + (m.dzViews ? ' · ' + pct(m.dzBuyers / m.dzViews) : '');
+      var y1 = y(i) + nodeH, y2 = y(i + 1);
+      g += '<line x1="' + cx + '" y1="' + y1 + '" x2="' + cx + '" y2="' + (y2 - 6) + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ah)"/>' +
+        '<text x="' + (cx + 10) + '" y="' + ((y1 + y2) / 2 + 4) + '" font-size="12.5" font-weight="600" fill="var(--text-2)">' + esc(label) + '</text>';
+    }
+    nodes.forEach(function (n, i) {
+      g += '<rect x="' + x0 + '" y="' + y(i) + '" width="' + nodeW + '" height="' + nodeH + '" rx="10" fill="var(--surface-2)" stroke="var(--line)"/>' +
+        '<text x="' + (x0 + 12) + '" y="' + (y(i) + 24) + '" font-size="' + (narrow ? 13 : 14) + '" font-weight="700" fill="var(--text)">' + esc(n.t) + '</text>' +
+        '<text x="' + (x0 + 14) + '" y="' + (y(i) + 43) + '" font-size="12" fill="var(--muted)">' + esc(narrow ? n.u.split(' · ')[0] : n.u) + '</text>' +
+        '<text x="' + (x0 + nodeW - 14) + '" y="' + (y(i) + 27) + '" text-anchor="end" font-size="20" font-weight="800" fill="var(--text)">' + n.n.toLocaleString() + '</text>' +
+        (narrow ? '' : '<text x="' + (x0 + nodeW - 14) + '" y="' + (y(i) + 44) + '" text-anchor="end" font-size="11.5" fill="var(--muted)">' + esc(n.unit) + '</text>');
+    });
+    side.forEach(function (s) {
+      var sy = y(s.i) + nodeH / 2, base = nodes[s.i].n;
+      var col = s.bad ? 'var(--critical)' : 'var(--muted)';
+      g += '<line x1="' + (x0 + nodeW) + '" y1="' + sy + '" x2="' + (rx - 4) + '" y2="' + sy + '" stroke="' + col + '" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ah' + (s.bad ? 'r' : '') + ')"/>' +
+        '<text x="' + rx + '" y="' + (sy - 3) + '" font-size="12.5" font-weight="700" fill="' + (s.bad ? 'var(--critical)' : 'var(--text-2)') + '">' + s.n.toLocaleString() + (base ? ' · ' + pct(s.n / base) : '') + '</text>' +
+        '<text x="' + rx + '" y="' + (sy + 13) + '" font-size="11.5" fill="var(--muted)">' + esc(narrow ? s.short : s.label) + '</text>';
+    });
+    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Funnel flow map: pages in order, with how many people moved on, said no or left at each one">' +
+      '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>' +
+      '<marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--critical)"/></marker></defs>' + g + '</svg>';
+  }
+  var resizeT; window.addEventListener('resize', function () { clearTimeout(resizeT); resizeT = setTimeout(function () { if (lastM) drawFlow(lastM); }, 150); });
+
+  // ---------- whiteboard ----------
+  function renderBoard(m) {
+    var st = {}; C.steps(m).forEach(function (s) { st[s.id] = s; });
+    var cards = [
+      { t: 'Blueprint page', u: '/blueprint · /bonanza', n: m.visitors, unit: 'visitors', s: st.land, does: 'Sells the $47 Growth Blueprint. The buy button opens checkout on the same page.' },
+      { t: 'Checkout', u: 'Name, email, phone, card', n: m.checkouts, unit: 'opened it', s: st.close, does: 'Takes the $47 payment and saves the card for one-click upsells. ' + m.paymentErrors + ' people hit a card error in this range.' },
+      { t: '$1/mo bCommerce', u: '/bcommerce', n: m.bcViews, unit: 'saw it', s: st.bc, does: 'One click adds the $1/month plan ($39.99/month after 12 months). No goes to thank you.' },
+      { t: '$297 Setup', u: '/setup', n: m.suViews, unit: 'saw it', s: st.su, does: 'Only shown to $1 buyers. Yes goes to Design, No goes to thank you.' },
+      { t: '$199 Design', u: '/design', n: m.dzViews, unit: 'saw it', s: st.dz, does: 'Only shown to Setup buyers. Either answer goes to thank you.' },
+      { t: 'Thank you', u: '/thank-you', n: m.tyViews, unit: 'reached it', s: null, does: 'Shows what they bought and where the downloads are.' }
+    ];
+    $('board').innerHTML = cards.map(function (c) {
+      var s = c.s;
+      return '<div class="stepcard"><div class="url">' + esc(c.u) + '</div><h3>' + esc(c.t) + '</h3><div class="num">' + c.n.toLocaleString() + ' <span class="status">' + esc(c.unit) + '</span></div>' +
+        (s ? '<div>' + badge(s.status, s.status === 'neutral' ? 'Too few to judge' : pct(s.rate) + ' vs target ' + pct(s.target), s.label + ': ' + s.n + ' of ' + s.base) + '</div>' : '') +
+        '<p>' + esc(c.does) + '</p>' + (s ? '<p><b>Test next:</b> ' + esc(s.fix) + '</p>' : '') + '</div>';
+    }).join('');
+  }
+
+  // ---------- fixes ranked by $ / month ----------
+  function renderFixes(m) {
+    var all = C.steps(m);
+    var ranked = all.filter(function (s) { return s.status !== 'neutral' && s.dollarsPerMonth > 0; }).sort(function (a, b) { return b.dollarsPerMonth - a.dollarsPerMonth; });
+    var thin = all.filter(function (s) { return s.status === 'neutral'; }).map(function (s) { return s.label + ' (' + s.base + ')'; });
+    $('fixes').innerHTML = ranked.length ? ranked.map(function (s, i) {
+      return '<div class="fix"><div class="rank">' + (i + 1) + '</div><div><h3>' + esc(s.label) + '</h3><p>Now ' + pct(s.rate) + ' (' + s.n + ' of ' + s.base + '), target ' + pct(s.target) +
+        '. Reaching it adds about ' + Math.round(s.extraPerMonth) + ' more a month.</p><p style="margin-top:6px"><b>Fix:</b> ' + esc(s.fix) + '</p></div>' +
+        '<div class="usd">' + usd(s.dollarsPerMonth) + '<small>a month</small></div></div>';
+    }).join('') : '<p class="empty">No step with enough people is below its target in this range.</p>';
+    $('fixNote').textContent = (thin.length ? 'Not ranked yet, fewer than 20 people at the step: ' + thin.join(', ') + '. ' : '') +
+      'Dollars use this range\'s traffic scaled to 30 days and its average first order (' + usd(m.valuePerBuyer, 2) + ' per Blueprint buyer). Targets are rule-of-thumb starting points.';
+  }
+
+  // ---------- change log ----------
+  function renderChanges(list) {
+    if (!list.length) { $('changes').innerHTML = '<p class="empty">No changes logged yet. Add the first one above when a page change goes live.</p>'; return; }
+    $('changes').innerHTML = '<table><thead><tr><th>Live on</th><th>Page</th><th>What changed</th><th>Why</th><th>Result</th></tr></thead><tbody>' +
+      list.map(function (c) {
+        return '<tr><td style="white-space:nowrap">' + esc(c.live_on) + '</td><td style="white-space:nowrap"><b>' + esc(c.page) + '</b></td><td>' + esc(c.change) + '</td><td>' + esc(c.why || '–') + '</td><td data-id="' + esc(c.id) + '">' +
+          (c.result ? esc(c.result) + ' <button class="mini" type="button" data-edit>Edit</button>' : '<button class="mini" type="button" data-edit>Add result</button>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  $('changes').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-edit]'), save = e.target.closest('[data-save]'); var td;
+    if (b) {
+      td = b.closest('td'); var cur = (app.current.cc.changes || []).find(function (c) { return String(c.id) === td.dataset.id; }) || {};
+      td.innerHTML = '<input maxlength="1000" style="width:100%;min-width:160px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--text);font:500 13px var(--body)" placeholder="e.g. checkout → paid went from 20% to 31%"> <button class="mini" type="button" data-save>Save</button>';
+      td.querySelector('input').value = cur.result || ''; td.querySelector('input').focus();
+    } else if (save) {
+      td = save.closest('td'); save.disabled = true;
+      app.post('/api/admin/changes', { id: td.dataset.id, result: td.querySelector('input').value }, 'PATCH').then(app.reload)
+        .catch(function (err) { save.disabled = false; $('changeErr').textContent = err.message; });
+    }
+  });
+  $('changeForm').addEventListener('submit', function (e) {
+    e.preventDefault(); $('changeErr').textContent = '';
+    var btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+    app.post('/api/admin/changes', { live_on: $('cDate').value, page: $('cPage').value, change: $('cChange').value, why: $('cWhy').value })
+      .then(function () { $('cChange').value = ''; $('cWhy').value = ''; return app.reload(); })
+      .catch(function (err) { $('changeErr').textContent = err.message; })
+      .then(function () { btn.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
