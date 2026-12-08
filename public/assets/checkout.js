@@ -136,15 +136,20 @@
     if (!box) return;
     var ece = elements.create('expressCheckout', {
       paymentMethods: { applePay: 'always', googlePay: 'always', link: 'never', paypal: 'never', amazonPay: 'never' },
-      buttonType: { applePay: 'buy', googlePay: 'buy' }, buttonHeight: 48, layout: { maxColumns: 1, maxRows: 2, overflow: 'never' }
+      buttonType: { applePay: 'buy', googlePay: 'buy' }, buttonHeight: 48, layout: { maxColumns: 1, maxRows: 2 }
     });
     // Stripe's pattern: keep the buttons invisible (not display:none, which can stop them loading) until it says a wallet is available.
+    // If Stripe never answers (a silent error), record it so it shows up in the data instead of failing quietly.
+    var answered = false;
+    setTimeout(function () { if (!answered) F.track('wallet_error', { message: 'no ready event after 10s' }); }, 10000);
     ece.on('ready', function (ev) {
+      answered = true;
       var m = ev.availablePaymentMethods;
       if (m && (m.applePay || m.googlePay)) { box.classList.remove('pending'); F.track('wallet_shown', { apple: !!m.applePay, google: !!m.googlePay }); }
       else { box.parentNode && box.parentNode.removeChild(box); F.track('wallet_none', { ua: navigator.userAgent.slice(0, 160) }); }
     });
     ece.on('loaderror', function (ev) {
+      answered = true;
       if (box.parentNode) box.parentNode.removeChild(box);
       F.track('wallet_error', { message: String((ev && ev.error && ev.error.message) || 'loaderror').slice(0, 200) });
     });
