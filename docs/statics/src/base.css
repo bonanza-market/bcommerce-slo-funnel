@@ -1,0 +1,7 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1350px;overflow:hidden}
+body{font-family:Montserrat,Arial,sans-serif;color:#0E0E0E;-webkit-font-smoothing:antialiased}
+.h{font-family:Poppins,Arial,sans-serif;font-weight:800;letter-spacing:-1.5px;line-height:1.02}
+.mint{color:#84E3A8}.deep{color:#167A45}.red{color:#D8362F}
+.sample{position:absolute;font:600 20px Montserrat;color:rgba(0,0,0,.45);letter-spacing:2px;text-transform:uppercase}
