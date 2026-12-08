@@ -7,6 +7,9 @@ import { verifyToken } from './_lib/token.js';
 import { ensureCustomer } from './_lib/record.js';
 import { OFFERS } from './_lib/offers.js';
 import { isMetaNetwork } from './_lib/robots.js';
+import { notifyGhl } from './_lib/ghl.js';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you']);
 const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error',
@@ -33,6 +36,13 @@ export const POST = handler(async (request) => {
     session_id: session, step: b.step, name: b.name, ...attr,
     meta: { ...(b.meta && typeof b.meta === 'object' && !Array.isArray(b.meta) ? JSON.parse(JSON.stringify(b.meta).slice(0, 2000) || '{}') : {}), device: device(ua) },
   }])];
+
+  // Typed a valid email in the checkout but has not paid yet: tell GHL once, so its workflow can send a
+  // "your Blueprint is waiting" email if no purchase follows. Paying sends 'checkout_started', then 'purchase'.
+  const leadEmail = b.name === 'email_typed' && b.lead && typeof b.lead === 'object' ? str(b.lead.email, 200)?.toLowerCase() : null;
+  if (leadEmail && EMAIL.test(leadEmail)) tasks.push(notifyGhl('checkout_email', { email: leadEmail, name: str(b.lead.name, 120),
+    phone: str(b.lead.phone, 40), session, product: 'blueprint', product_name: 'Personalized Growth Blueprint',
+    checkout_url: 'https://slo.bcommerce360.com/' + b.step, ...attr }));
 
   const pageId = str(b.pageId, 64);
   if (b.name === 'page_view' && pageId) {

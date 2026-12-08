@@ -37,10 +37,10 @@
   if (emailEl) emailEl.addEventListener('change', function () {
     var em = emailEl.value.trim();
     if (!emailSent && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) {
-      emailSent = true; F.track('email_typed');
-      // Abandoned-checkout follow-up: GHL emails them later if they do not finish paying.
-      F.post('/api/lead', { session: F.session, email: em, name: document.getElementById('f-name').value.trim(),
-        phone: document.getElementById('f-phone').value.trim(), attribution: F.attribution }).catch(function () {});
+      // The contact rides along (not stored with the event) so GHL can email them later if they do not finish paying.
+      emailSent = true;
+      F.track('email_typed', {}, { lead: { email: em, name: document.getElementById('f-name').value.trim(),
+        phone: document.getElementById('f-phone').value.trim() } });
     }
   });
   document.addEventListener('click', function (e) {
