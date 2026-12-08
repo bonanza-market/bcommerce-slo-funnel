@@ -6,6 +6,7 @@ import { sendCapi, geoFromRequest } from './_lib/meta.js';
 import { verifyToken } from './_lib/token.js';
 import { ensureCustomer } from './_lib/record.js';
 import { OFFERS } from './_lib/offers.js';
+import { isMetaNetwork } from './_lib/robots.js';
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you']);
 const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error',
@@ -21,6 +22,11 @@ export const POST = handler(async (request) => {
   if (!session || !STEPS.has(b.step) || !NAMES.has(b.name)) throw new HttpError(400, 'Bad event');
   const ua = request.headers.get('user-agent') || '';
   if (ROBOT.test(ua)) return json({ ok: true, ignored: 'robot' });
+  // Meta's ad review and link checkers load the page with real-looking browsers from Meta's own network.
+  if (isMetaNetwork(clientIp(request))) {
+    console.log('track: ignored visit from Meta network', b.step, b.name);
+    return json({ ok: true, ignored: 'meta-network' });
+  }
   const attr = attribution(b.attribution);
   const tasks = [insert('events', [{
     session_id: session, step: b.step, name: b.name, ...attr,
