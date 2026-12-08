@@ -22,7 +22,8 @@
       F.pixel('track', 'InitiateCheckout', { value: CENTS / 100, currency: 'USD', content_name: 'Personalized Growth Blueprint', content_ids: ['blueprint'], content_type: 'product', num_items: 1 }, { eventID: IC_ID });
     }
     mountStripe();
-    setTimeout(function () { document.getElementById('f-name').focus(); }, 60);
+    // On phones, don't pop the keyboard: it would cover the one-tap Apple Pay / Google Pay button.
+    if (!matchMedia('(pointer: coarse)').matches) setTimeout(function () { document.getElementById('f-name').focus(); }, 60);
   }
   function closeCheckout() {
     if (btn.getAttribute('aria-busy') === 'true') return;      // never close mid-payment
@@ -34,7 +35,13 @@
   // Typed a valid email (once): shows in the buyer journey as "Typed their email".
   var emailSent = false, emailEl = document.getElementById('f-email');
   if (emailEl) emailEl.addEventListener('change', function () {
-    if (!emailSent && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailEl.value.trim())) { emailSent = true; F.track('email_typed'); }
+    var em = emailEl.value.trim();
+    if (!emailSent && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) {
+      emailSent = true; F.track('email_typed');
+      // Abandoned-checkout follow-up: GHL emails them later if they do not finish paying.
+      F.post('/api/lead', { session: F.session, email: em, name: document.getElementById('f-name').value.trim(),
+        phone: document.getElementById('f-phone').value.trim(), attribution: F.attribution }).catch(function () {});
+    }
   });
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-open-checkout]')) openCheckout(e);
@@ -107,6 +114,56 @@
     complete(q.get('payment_intent'), (F.state().pendingBumps || [])).catch(function (e) { fail(e.message); });
   }
 
+  // Create the order on our server, then confirm the payment with Stripe. Used by the card form and by Apple Pay / Google Pay.
+  function pay(who, bumps, confirmExtra) {
+    contact = who;
+    F.setState({ pendingBumps: bumps });
+    return F.post('/api/checkout', { session: F.session, name: who.name, email: who.email, phone: who.phone, attribution: F.attribution,
+      variant: VARIANT, fbp: F.cookie('_fbp'), fbc: F.fbc(), landingUrl: F.attribution.landing || location.href, sourceUrl: location.href, eventId: IC_ID
+    }).then(function (r) {
+      return stripe.confirmPayment({ elements: elements, clientSecret: r.clientSecret, redirect: 'if_required',
+        confirmParams: Object.assign({ return_url: location.origin + HOME }, confirmExtra || {}) });
+    }).then(function (r) {
+      if (r.error) throw new Error(r.error.message);
+      if (r.paymentIntent.status !== 'succeeded') throw new Error('Your payment is still processing. Please wait a moment and refresh.');
+      return complete(r.paymentIntent.id, bumps);
+    });
+  }
+
+  // Apple Pay / Google Pay: one tap, no typing. Shown only on devices that have a wallet set up.
+  function mountWallets() {
+    var box = document.getElementById('wallets');
+    if (!box) return;
+    var ece = elements.create('expressCheckout', {
+      paymentMethods: { applePay: 'always', googlePay: 'always', link: 'never', paypal: 'never', amazonPay: 'never' },
+      buttonType: { applePay: 'buy', googlePay: 'buy' }, buttonHeight: 48, layout: { maxColumns: 1, maxRows: 2, overflow: 'never' }
+    });
+    ece.on('ready', function (ev) {
+      var m = ev.availablePaymentMethods;
+      if (m && (m.applePay || m.googlePay)) { box.hidden = false; F.track('wallet_shown', { apple: !!m.applePay, google: !!m.googlePay }); }
+    });
+    ece.on('click', function (ev) {
+      F.track('wallet_click', { type: ev.expressPaymentType });
+      ev.resolve({ emailRequired: true, phoneNumberRequired: false, billingAddressRequired: false,
+        lineItems: [{ name: 'Personalized Growth Blueprint', amount: CENTS }] });
+    });
+    ece.on('confirm', function (ev) {
+      var bd = ev.billingDetails || {};
+      var email = (bd.email || '').trim();
+      var name = (bd.name || document.getElementById('f-name').value || email.split('@')[0] || '').trim();
+      F.track('pay_click', { wallet: ev.expressPaymentType });
+      statusEl.hidden = true; F.busy(btn, true, 'Processing securely');
+      elements.submit().then(function (r) {
+        if (r.error) throw new Error(r.error.message);
+        return pay({ name: name, email: email, phone: (bd.phone || '').trim() }, chosenBumps());
+      }).catch(function (err) {
+        ev.paymentFailed && ev.paymentFailed({ reason: 'fail' });
+        fail(err.message);
+      });
+    });
+    ece.mount('#wallet-buttons');
+  }
+
   var mounting = null;
   function mountStripe() {
     if (mounting) return mounting;
@@ -118,9 +175,12 @@
         appearance: { theme: 'stripe', variables: { colorPrimary: '#167A45', colorText: '#0E0E0E', colorDanger: '#8A1C1C',
           fontFamily: 'Montserrat, system-ui, sans-serif', borderRadius: '10px', fontSizeBase: '16px' } }
       });
-      var pe = elements.create('payment', { layout: 'tabs', fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } } });
+      // Wallets get their own one-tap buttons above the form, so the card form shows only the card fields.
+      var pe = elements.create('payment', { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' },
+        fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } } });
       document.getElementById('payment-element').innerHTML = '';
       pe.mount('#payment-element');
+      try { mountWallets(); } catch (e) { /* card form still works without wallets */ }
     }).catch(function (e) { document.getElementById('payment-element').innerHTML = ''; F.showStatus(statusEl, 'bad', e.message); btn.disabled = true; });
     return mounting;
   }
@@ -138,24 +198,12 @@
     if (fEmail.getAttribute('aria-invalid') === 'true') return F.showStatus(statusEl, 'bad', 'Please enter a valid email address.');
     if (!stripe || !elements) return F.showStatus(statusEl, 'bad', 'The payment form is still loading.');
 
-    contact = { name: name, email: email, phone: phone };
     F.track('pay_click');
-    var bumps = chosenBumps(); F.setState({ pendingBumps: bumps });
     statusEl.hidden = true; F.busy(btn, true, 'Processing securely');
-    var eventId = IC_ID;
-
     elements.submit().then(function (r) {
       if (r.error) throw new Error(r.error.message);
-      return F.post('/api/checkout', { session: F.session, name: name, email: email, phone: phone, attribution: F.attribution,
-        variant: VARIANT, fbp: F.cookie('_fbp'), fbc: F.fbc(), landingUrl: F.attribution.landing || location.href, sourceUrl: location.href, eventId: eventId });
-    }).then(function (r) {
-      return stripe.confirmPayment({ elements: elements, clientSecret: r.clientSecret, redirect: 'if_required',
-        confirmParams: { return_url: location.origin + HOME,
-          payment_method_data: { billing_details: { name: name, email: email, phone: phone || null } } } });
-    }).then(function (r) {
-      if (r.error) throw new Error(r.error.message);
-      if (r.paymentIntent.status !== 'succeeded') throw new Error('Your payment is still processing. Please wait a moment and refresh.');
-      return complete(r.paymentIntent.id, bumps);
+      return pay({ name: name, email: email, phone: phone }, chosenBumps(),
+        { payment_method_data: { billing_details: { name: name, email: email, phone: phone || null } } });
     }).catch(function (err) { fail(err.message); });
   });
 })();

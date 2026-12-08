@@ -184,6 +184,10 @@
     <div class="co-sum"><span id="co-what">Personalized eCommerce<br>Growth Blueprint</span><b id="co-total">$47</b></div>
     <p class="co-note" id="co-note">One-time payment · No subscription</p>
     <form class="form" id="checkout" novalidate>
+      <div class="wallets" id="wallets" hidden>
+        <div id="wallet-buttons"></div>
+        <p class="or"><span>or pay with card</span></p>
+      </div>
       <div class="field"><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required></div>
       <div class="row2">
         <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
@@ -210,13 +214,13 @@
         </label>
         <p class="bump-note">Boxes you tick are charged to the same card right after your Blueprint. No extra forms.</p>
       </fieldset>
-      <div class="guarantee">
-        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z" fill="#167A45"/><path d="m8 12 3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <p><b>30-day money-back guarantee.</b> Try it all. If you are not happy, email us within 30 days. We will give back every dollar you paid today. If you added bCommerce, we stop it too. No questions asked.<br><b>Profit Leak Guarantee:</b> If your Blueprint doesn't find at least one profit leak in your store, we give you back your $47, plus $100.</p>
-      </div>
       <div data-buy>
         <button type="submit" class="cta" id="pay"><span class="lbl">Get My Growth Blueprint: $47</span></button>
         <p class="status" role="status" hidden></p>
+      </div>
+      <div class="guarantee g-tight">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z" fill="#167A45"/><path d="m8 12 3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p><b>Zero risk.</b> If your Blueprint doesn't find at least one profit leak, you get your $47 back <b>plus $100</b>. Not happy for any reason? Full refund within 30 days, including anything you added.</p>
       </div>
       <p class="secure"><span class="lock" aria-hidden="true"></span>Payments are encrypted and processed by Stripe.</p>
     </form>

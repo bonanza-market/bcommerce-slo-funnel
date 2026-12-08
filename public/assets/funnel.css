@@ -490,3 +490,12 @@ body{background:#FBFCFB;letter-spacing:-.005em}
 .reveal-on .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion: reduce){.reveal-on .rv{opacity:1;transform:none;transition:none}.cta::after{display:none}.cta:hover,.area:hover,.stage:hover,.box:hover{transform:none}}
 @media (max-width:640px){.offer{padding:22px 18px}.price b{font-size:36px}.box{padding:22px 20px}.hero::before{background-size:40px 40px}.founder .lead{font-size:16.5px}}
+
+/* ---- Checkout: one-tap wallets + guarantee right under the pay button ---- */
+.wallets{margin:0 0 14px}
+#wallet-buttons{min-height:48px}
+.wallets .or{display:flex;align-items:center;gap:10px;margin:14px 0 2px;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.wallets .or::before,.wallets .or::after{content:"";flex:1;height:1px;background:var(--line)}
+.guarantee.g-tight{margin:12px 0 10px;padding:10px 12px;border-color:rgba(22,122,69,.28);background:var(--mint-soft)}
+.guarantee.g-tight svg{flex:0 0 26px}
+.guarantee.g-tight p{font-size:13px}
