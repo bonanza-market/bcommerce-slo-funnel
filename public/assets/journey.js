@@ -23,6 +23,18 @@
   }
   function chip(t, kind) { return '<span class="jr-chip' + (kind ? ' ' + kind : '') + '">' + esc(t) + '</span>'; }
 
+  // Where an order was bought: the main checkout, the order bump box at checkout, or the offer's own next page.
+  // Saw that offer's own page before paying = next page; paid without ever seeing it = order bump. Works for old orders too.
+  var HOW = { main: 'Main offer at checkout', bump: 'Order bump: ticked the box at checkout', page: 'On the next page (one-click upsell)', unknown: null };
+  function where(j, o) {
+    if (o.product === 'blueprint') return 'main';
+    var t = new Date(o.at).getTime(), ev = j.events || [], before = function (e) { return new Date(e.at).getTime() <= t; };
+    if (ev.some(function (e) { return e.name === 'bump_purchase' && (e.meta || {}).offer === o.product; })) return 'bump';
+    if (ev.some(function (e) { return e.name === 'page_view' && e.step === o.product && before(e); })) return 'page';
+    if (ev.some(function (e) { return e.name === 'page_view' && e.step === 'blueprint' && before(e); })) return 'bump';
+    return 'unknown';
+  }
+
   // One timeline row per tracked event, order, GHL signal and booking.
   function rows(j) {
     var out = [], first = true, adLabel = j.ad && j.ad.ad;
@@ -52,8 +64,9 @@
       out.push({ at: e.at, t: t, sub: sub });
     });
     (j.orders || []).forEach(function (o) {
+      var how = o.kind === 'renewal' ? 'Monthly renewal' : HOW[where(j, o)];
       out.push({ at: o.at, paid: true, t: (o.kind === 'renewal' ? 'Renewed ' : 'Paid ') + money(o.amount_cents) + ': ' + (PRODUCT[o.product] || o.product),
-        sub: o.refunded_cents ? 'Refunded ' + money(o.refunded_cents) : null });
+        sub: [how, o.refunded_cents ? 'Refunded ' + money(o.refunded_cents) : null].filter(Boolean).join(' · ') || null });
     });
     (j.ghl || []).forEach(function (g) {
       out.push({ at: g.at, t: (g.ok ? 'Sent to GHL: ' : 'GHL failed: ') + (GHL[g.event] || g.event), bad: !g.ok, sub: g.ok ? null : 'HTTP ' + (g.status || '?') });
@@ -91,6 +104,12 @@
     var maxScroll = bp.reduce(function (a, e) { return e.name === 'scroll' ? Math.max(a, Number(e.meta && e.meta.pct) || 0) : a; }, 0);
     if (maxScroll) how.push(chip(maxScroll >= 100 ? 'Read to the bottom' : 'Read ' + maxScroll + '% of the page'));
     else if (deep && bp.length) how.push(chip('Stayed near the top'));
+    orders.forEach(function (o) {
+      if (o.kind !== 'initial' || o.product === 'blueprint') return;
+      var w = where(j, o);
+      if (w === 'bump') how.push(chip((PRODUCT[o.product] || o.product) + ': order bump', 'ok'));
+      if (w === 'page') how.push(chip((PRODUCT[o.product] || o.product) + ': next page', 'ok'));
+    });
     var declines = ev.filter(function (e) { return e.name === 'decline'; }).length;
     if (declines) how.push(chip('Said No ' + declines + (declines === 1 ? ' time' : ' times')));
     return '<div class="jr-chips">' + chips.join('') + '</div>' + (flags.length ? '<div class="jr-chips">' + flags.join('') + '</div>' : '') +
@@ -122,5 +141,5 @@
   dlg.addEventListener('click', function (e) {
     if (e.target.closest('[data-jr-close]') || e.target === dlg) dlg.close();
   });
-  window.Journey = { open: open, _rows: rows, _summary: summary };
+  window.Journey = { open: open, _rows: rows, _summary: summary, _where: where };
 })();
