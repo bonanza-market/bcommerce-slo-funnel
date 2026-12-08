@@ -4,6 +4,27 @@ export const calls = { stripe: [], capi: [], ghl: [] };
 export const ghlState = { fail: false };
 export const db = { events: [], customers: [], orders: [], subscriptions: [], bookings: [], webhook_events: [], ghl_log: [], cro_changes: [] };
 const demo = process.env.DEMO ? await import('./demo.mjs') : null;
+// "More analysis" sample rows: ANALYSIS=empty|few|big (default big with DEMO=1, empty otherwise).
+const { readFileSync } = await import('node:fs');
+const analysis = JSON.parse(readFileSync(new URL(`./fixtures/analysis-${process.env.ANALYSIS || (process.env.DEMO ? 'big' : 'empty')}.json`, import.meta.url), 'utf8'));
+const within = (t, from, to) => t >= new Date(from).toISOString() && t < new Date(to).toISOString();
+export function analysisRows({ p_from, p_to }) {
+  const ev = analysis.events.filter((e) => within(e[0], p_from, p_to));
+  const ids = new Set(ev.map((e) => e[1]));
+  return { events: ev, sessions: analysis.sessions.filter((s) => ids.has(s[0])), orders: analysis.orders.filter((o) => within(o.created_at, p_from, p_to)), subscriptions: analysis.subscriptions };
+}
+function graphAnalysis(url) {
+  if (!analysis.meta.connected) return null;
+  if (url.pathname.endsWith('/campaigns')) return analysis.meta.history.map((c) => ({ id: c.id, start_time: c.start, stop_time: c.stop, effective_status: c.status }));
+  if (url.searchParams.get('date_preset') === 'maximum') return analysis.meta.history.map((c) => ({ campaign_id: c.id, campaign_name: c.name, objective: c.objective,
+    spend: String(c.spend), impressions: String(c.impressions), inline_link_clicks: String(c.link_clicks), actions: Object.entries(c.actions).map(([action_type, value]) => ({ action_type, value: String(value) })) }));
+  if (url.searchParams.get('level') === 'ad' && url.searchParams.get('time_increment')) {
+    const { since, until } = JSON.parse(url.searchParams.get('time_range'));
+    return analysis.meta.ads.filter((a) => a.day >= since && a.day <= until).map((a) => ({ date_start: a.day, campaign_id: a.campaign_id, campaign_name: a.campaign_name, adset_id: a.adset_id,
+      ad_id: a.ad_id, ad_name: a.ad_name, spend: String(a.spend), impressions: String(a.impressions), inline_link_clicks: String(a.link_clicks), actions: [{ action_type: 'landing_page_view', value: String(a.landing_page_views) }] }));
+  }
+  return undefined;
+}
 export const stripeState = { customers: {}, pis: {}, prices: [], subs: {}, schedules: {}, n: 0 };
 const id = (p) => `${p}_${++stripeState.n}`;
 const idem = new Map();
@@ -89,6 +110,7 @@ function filterRows(rows, qs) {
 function postgrest(method, url, body, prefer = '') {
   const path = url.pathname.replace('/rest/v1/', '');
   if (path.startsWith('rpc/')) calls.rpc = [...(calls.rpc || []), { fn: path.slice(4), body }];
+  if (path === 'rpc/analysis_rows') return res(200, analysisRows(body));
   if (path === 'rpc/funnel_people') return res(200, demo ? demo.people : db.customers.map((c) => ({ ...c, products: [], paid_cents: 0,
     ghl: db.ghl_log.filter((g) => g.customer_id === c.id).map((g) => ({ id: g.id, event: g.event, ok: g.ok, status: g.status, at: g.created_at })) })));
   if (path === 'rpc/funnel_metrics') return res(200, demo ? demo.funnel(body) : { steps: {}, products: {}, daily: [], campaigns: [], bookings: db.bookings.length, subscriptions: {} });
@@ -124,6 +146,7 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (url.host === 'db.test') return postgrest(method, url, init.body ? JSON.parse(init.body) : undefined, init.headers?.prefer);
   if (url.host === 'graph.facebook.com' && method === 'GET') {
+    const a = graphAnalysis(url); if (a) return res(200, { data: a });
     if (url.pathname.endsWith('/ads')) return res(200, { data: demo ? demo.adStatuses : [] });
     const level = url.searchParams.get('level'), daily = url.searchParams.get('time_increment');
     return res(200, { data: demo ? demo.insights(level, !!daily, JSON.parse(url.searchParams.get('time_range'))) : [] });

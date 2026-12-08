@@ -115,9 +115,32 @@
     <h2>Decision rules</h2>
     <ul class="rules" id="rules"></ul>
   </section>
+  <details class="card ma" id="more">
+    <summary><span>More analysis: steps against targets, leaks, every ad, subscription, traffic, ad history, planner</span><small id="ma-status">Opens with the same dates and traffic filter as above.</small></summary>
+    <div class="ma-body">
+      <section class="card section" data-ma-card><h2>Unique visitors by page</h2><p class="sub">Real people, counted once however often they reload.</p><div id="ma-visitors"></div></section>
+      <div class="grid2 ma-even">
+        <section class="card" data-ma-card><h2>Funnel steps</h2><p class="sub">Each step against its target. Under 30 people a rate shows "Too few" and is not judged.</p><div id="ma-steps"></div></section>
+        <section class="card" data-ma-card><h2>Fix first</h2><p class="sub">Steps below target, ranked by the extra net revenue hitting the target would have made in this period.</p><div id="ma-fixes"></div></section>
+      </div>
+      <section class="card section" data-ma-card><h2>Liquidation, rolling 7 days</h2><p class="sub">For each day: net revenue from new orders divided by ad spend over the 7 days ending that day. Above the dashed line the ads paid for themselves.</p><div id="ma-rolling"></div></section>
+      <section class="card section" data-ma-card><h2>Traffic cost</h2><p class="sub">What the ads cost to get people to the page.</p><div id="ma-cost"></div></section>
+      <section class="card section" data-ma-card><h2 id="ma-sub-title">Subscription</h2><p class="sub">Liquidation counts only the one time money, so this is profit on top.</p><div id="ma-sub"></div></section>
+      <section class="card section" data-ma-card><h2>Ads: scale, keep or kill</h2><p class="sub">One row per campaign and ad, joined to visitors and buyers by the ad id in the link.</p><div id="ma-ads"></div></section>
+      <div class="grid2 ma-even">
+        <section class="card" data-ma-card><h2>Offer mix</h2><p class="sub">Net revenue per product. Hover or tap a bar for sold, net and take rate.</p><div id="ma-mix"></div></section>
+        <section class="card" data-ma-card><h2>Traffic sources</h2><p class="sub">By the utm_source tag on the first page a person opened.</p><div id="ma-sources"></div></section>
+      </div>
+      <section class="card section" data-ma-card><h2>Meta ad history (whole ad account)</h2><p class="sub">Every campaign with spend, all time. For reference only: none of it counts in this funnel's numbers unless the campaign name matches the dashboard filter (META_CAMPAIGN_MATCH).</p><div id="ma-history"></div></section>
+      <section class="card section" data-ma-card><h2>Planner: your assumptions</h2><div id="ma-planner"></div></section>
+      <section class="card section" data-ma-card><h2>Latest orders</h2><p class="sub">The 25 newest checkouts in this period, times in America/Los Angeles.</p><div id="ma-latest"></div></section>
+      <details class="card ma-glossary"><summary>How to read this page</summary><div id="ma-glossary"></div></details>
+    </div>
+  </details>
 </main>
 
 <script src="/assets/admin-core.js"></script>
+<script src="/assets/more-analysis.js"></script>
 <script>
 (function () {
   'use strict';
@@ -179,6 +202,8 @@
       'Change one thing at a time and judge an ad after about ' + RULES.minDays + ' days.',
       'Liquidation counts new orders only (Blueprint + first bCommerce month + Setup + Design, minus refunds). Renewals are shown separately.'
     ].map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    // More analysis section: same range and traffic filter; refetches its raw rows when open.
+    if (window.MA && app) window.MA.update(d, app.key());
   }
 
   // ---------- traffic sources: always every source, so they can be compared ----------

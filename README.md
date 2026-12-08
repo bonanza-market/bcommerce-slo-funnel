@@ -105,3 +105,22 @@ Set `data-src` on the `[data-video]` element in each page to the embed URL (YouT
 - Database changes for the Command Center live in `supabase/migrations/20261208_command_center.sql` (additive: `ghl_log`,
   `cro_changes`, `command_center()`); apply it before deploying the code that uses it.
 - Local preview with sample data: `MOCK=1 DEMO=1 node tests/dev-server.mjs`, then open http://localhost:4321/admin (password `pw`).
+
+## More analysis (Command Center)
+
+A closed `<details>` card at the bottom of `/admin`. It uses the same dates and traffic filter as the rest of
+the page and reloads with them (and on the 5 minute refresh) while it is open. Numbers typed into the Planner
+are never overwritten by a refresh; "Reset to my numbers" brings back the measured ones.
+
+- Data: `GET /api/admin/raw` (password protected) returns raw rows only: events, visitors, orders,
+  subscriptions (`analysis_rows()` in Supabase) and Meta rows (per ad per day for the funnel's campaigns, plus
+  the whole ad account's all time campaign history). It covers the chosen range plus the same number of days
+  just before it.
+- Maths: everything is in `metrics()` in `public/assets/more-analysis.js`. Prices, offer names, targets
+  (`BENCH`), advice and the 30 people minimum (`MIN_N`) are constants at the top of that file.
+- Fees are not stored, so every fee is estimated at 2.9% + 30c and marked `*`.
+- A bCommerce or Setup order counts as an upsell when the buyer saw that upsell page first, otherwise as a bump.
+- New since this section: events record the device (phone or desktop), and robots such as Meta's ad
+  reviewer are no longer counted. Video sound and watch depth rows say "Not tracked yet".
+- Sample data: `node tests/sample-analysis.mjs` writes `tests/fixtures/analysis-{empty,few,big}.json`;
+  `MOCK=1 DEMO=1 ANALYSIS=few node tests/dev-server.mjs` shows one of them at `/admin` (password `pw`).

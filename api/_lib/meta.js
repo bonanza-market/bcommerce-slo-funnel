@@ -158,3 +158,55 @@ async function adStatuses(account, token, get) {
   });
   return out;
 }
+
+// Raw Meta rows for the "More analysis" section (the page does the maths):
+//  - ads: one row per ad per day for the funnel's campaigns (same META_CAMPAIGN_MATCH filter as above);
+//  - history: every campaign with spend in the whole ad account, all time (reference only).
+const RESULT_TYPES = ['offsite_conversion.fb_pixel_purchase', 'purchase', 'lead', 'offsite_conversion.fb_pixel_lead',
+  'complete_registration', 'landing_page_view', 'link_click', 'post_engagement', 'video_view', 'onsite_conversion.messaging_conversation_started_7d'];
+export async function metaRaw(since, until) {
+  const token = env('META_ADS_TOKEN', { required: false });
+  const account = env('META_AD_ACCOUNT_ID', { required: false });
+  if (!token || !account) return { connected: false, ads: [], history: [] };
+  const match = (env('META_CAMPAIGN_MATCH', { required: false }) || '').toLowerCase();
+  const url = (path, params) => {
+    const u = new URL(`${GRAPH}/${account}/${path}`);
+    Object.entries({ ...params, access_token: token, limit: '500' }).forEach(([k, v]) => u.searchParams.set(k, v));
+    return u.toString();
+  };
+  const get = async (first) => {
+    const rows = [];
+    for (let next = first, guard = 0; next && guard < 20; guard++) {
+      const data = await (await withTimeout(fetch(next), 10_000)).json();
+      if (data.error) throw new Error(data.error.message);
+      rows.push(...data.data);
+      next = data.paging?.next;
+    }
+    return rows;
+  };
+  const num = (v) => Number(v || 0);
+  const act = (r, type) => num((r.actions || []).find((a) => a.action_type === type)?.value);
+  const out = { connected: true, match: match || null, ads: [], history: [] };
+  const [ads, hist, camps] = await Promise.allSettled([
+    get(url('insights', { level: 'ad', time_increment: '1', time_range: JSON.stringify({ since, until }),
+      fields: 'campaign_id,campaign_name,adset_id,ad_id,ad_name,spend,impressions,inline_link_clicks,actions' })),
+    get(url('insights', { level: 'campaign', date_preset: 'maximum',
+      fields: 'campaign_id,campaign_name,objective,spend,impressions,inline_link_clicks,actions' })),
+    get(url('campaigns', { fields: 'id,start_time,stop_time,effective_status' })),
+  ]);
+  if (ads.status === 'fulfilled') {
+    out.ads = ads.value.filter((r) => !match || String(r.campaign_name).toLowerCase().includes(match)).map((r) => ({
+      day: r.date_start, campaign_id: r.campaign_id, campaign_name: r.campaign_name, adset_id: r.adset_id, ad_id: r.ad_id, ad_name: r.ad_name,
+      spend: num(r.spend), impressions: num(r.impressions), link_clicks: num(r.inline_link_clicks), landing_page_views: act(r, 'landing_page_view') }));
+  } else out.adsError = ads.reason.message;
+  if (hist.status === 'fulfilled') {
+    const times = {};
+    if (camps.status === 'fulfilled') camps.value.forEach((c) => { times[c.id] = c; });
+    out.history = hist.value.map((r) => ({
+      id: r.campaign_id, name: r.campaign_name, objective: r.objective || null, spend: num(r.spend), impressions: num(r.impressions),
+      link_clicks: num(r.inline_link_clicks), start: times[r.campaign_id]?.start_time || null, stop: times[r.campaign_id]?.stop_time || null,
+      status: times[r.campaign_id]?.effective_status || null, included: !match || String(r.campaign_name).toLowerCase().includes(match),
+      actions: Object.fromEntries((r.actions || []).filter((a) => RESULT_TYPES.includes(a.action_type)).map((a) => [a.action_type, num(a.value)])) }));
+  } else out.historyError = hist.reason.message;
+  return out;
+}

@@ -8,16 +8,22 @@ import { ensureCustomer } from './_lib/record.js';
 import { OFFERS } from './_lib/offers.js';
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you']);
-const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error']);
+const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error',
+  'video_sound', 'video_25', 'video_50', 'video_75', 'video_95', 'scroll']);
+// Meta's ad reviewers and other robots open the pages too; they are not people, so they are not counted.
+const ROBOT = /facebookexternalhit|facebookcatalog|meta-externalagent|\bbot\b|bot\/|crawler|spider|headlesschrome|lighthouse|pingdom|preview/i;
+const device = (ua) => (/mobi|android|iphone|ipod|ipad/i.test(ua) ? 'mobile' : 'desktop');
 
 export const POST = handler(async (request) => {
   const b = await readJson(request, 8_000);
   const session = str(b.session, 64);
   if (!session || !STEPS.has(b.step) || !NAMES.has(b.name)) throw new HttpError(400, 'Bad event');
+  const ua = request.headers.get('user-agent') || '';
+  if (ROBOT.test(ua)) return json({ ok: true, ignored: 'robot' });
   const attr = attribution(b.attribution);
   const tasks = [insert('events', [{
     session_id: session, step: b.step, name: b.name, ...attr,
-    meta: b.meta && typeof b.meta === 'object' ? JSON.parse(JSON.stringify(b.meta).slice(0, 2000) || '{}') : {},
+    meta: { ...(b.meta && typeof b.meta === 'object' && !Array.isArray(b.meta) ? JSON.parse(JSON.stringify(b.meta).slice(0, 2000) || '{}') : {}), device: device(ua) },
   }])];
 
   const pageId = str(b.pageId, 64);

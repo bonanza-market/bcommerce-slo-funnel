@@ -356,3 +356,28 @@ test('admin metrics filters every query by traffic source and rejects unknown so
   assert.equal(calls.rpc.find((c) => c.fn === 'funnel_metrics').body.p_source, null);
   assert.equal((await get('&source=tiktok')).status, 400);
 });
+
+test('admin raw rows need the password and cover the range plus the same number of days before it', async () => {
+  const { GET: raw } = await import('../api/admin/raw.js');
+  const get = (q, key = 'pw') => raw(new Request('https://x.test/api/admin/raw?' + q, { headers: { 'x-admin-key': key } }));
+  assert.equal((await get('since=2026-12-01&until=2026-12-07', 'nope')).status, 401);
+  assert.equal((await get('since=2026-12-07&until=2026-12-01')).status, 400);
+  calls.rpc = [];
+  const r = await get('since=2026-12-01&until=2026-12-07');
+  const d = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(d));
+  assert.equal(d.priorSince, '2026-11-24');
+  const body = calls.rpc.find((c) => c.fn === 'analysis_rows').body;
+  assert.equal(body.p_from, zonedMidnight('2026-11-24').toISOString());
+  assert.equal(body.p_to, zonedMidnight('2026-12-08').toISOString());
+  assert.ok(Array.isArray(d.events) && Array.isArray(d.orders) && d.meta);
+});
+
+test('robots are not counted and every event gets a device', async () => {
+  const ev = { session: 'sbot', step: 'blueprint', name: 'page_view' };
+  assert.equal((await call(track, ev, { 'user-agent': 'facebookexternalhit/1.1' })).body.ignored, 'robot');
+  assert.equal(db.events.length, 0);
+  await call(track, { ...ev, session: 'sphone' }, { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' });
+  await call(track, { ...ev, session: 'sdesk' }, { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
+  assert.deepEqual(db.events.map((e) => e.meta.device), ['mobile', 'desktop']);
+});
