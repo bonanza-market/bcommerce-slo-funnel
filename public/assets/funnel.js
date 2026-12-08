@@ -213,6 +213,27 @@
   var scrollT = null;
   window.addEventListener('scroll', function () { if (!scrollT) scrollT = setTimeout(function () { scrollT = null; onScroll(); }, 400); }, { passive: true });
 
+  // ---- gentle fade-up of sections as they scroll in (skipped for reduced motion) ----
+  if ('IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    var rvEls = document.querySelectorAll('.sec .h2, .sec .lead, .sec .eyebrow, .area, .stage, .box, .qlist li, .stepper li, .question, .bp, .lt, .mod, .card3, .faq details, .closer');
+    if (rvEls.length) {
+      document.documentElement.classList.add('reveal-on');
+      var rvFired = false;
+      var rvIo = new IntersectionObserver(function (es) {
+        rvFired = true;
+        es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); rvIo.unobserve(e.target); } });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      rvEls.forEach(function (el, i) {
+        el.classList.add('rv');
+        var sib = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
+        el.style.transitionDelay = Math.min(sib, 6) * 60 + 'ms';
+        rvIo.observe(el);
+      });
+      // Safety net: if the observer never reports (old or unusual browsers), show everything.
+      setTimeout(function () { if (!rvFired) rvEls.forEach(function (el) { el.classList.add('in'); }); }, 2500);
+    }
+  }
+
   // ---- sticky phone CTA once the offer card scrolls away ----
   var sticky = document.getElementById('sticky'), offerCard = document.getElementById('offer');
   var heroCta = document.querySelector('.hero-cta');
