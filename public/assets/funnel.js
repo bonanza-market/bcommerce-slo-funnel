@@ -41,7 +41,7 @@
   // Page step -> [offer name, price, offer key] for Meta's ViewContent and the "already bought" skip.
   var OFFER_INFO = { blueprint: ['Personalized Growth Blueprint', 47, 'blueprint'], bcommerce: ['bCommerce Platform', 1, 'bcommerce'],
     setup: ['bCommerce Professional Setup', 297, 'setup'], design: ['bCommerce Custom Design', 199, 'design'],
-    shopify: ['Growth Plan + Expert Review', 97, 'blueprint'], 'shopify-setup': ['bCommerce Professional Setup', 297, 'setup'],
+    shopify: ['Growth Plan + Expert Review', 97, 'blueprint'], 'shopify-bcommerce': ['bCommerce Platform', 1, 'bcommerce'], 'shopify-setup': ['bCommerce Professional Setup', 297, 'setup'],
     'shopify-setup-plan': ['bCommerce Professional Setup (3 payments)', 99, 'setup_plan'],
     'shopify-design': ['Premium Store Design', 197, 'premium_design'], 'shopify-refresh': ['Store Design Refresh', 97, 'refresh'] };
   // Which funnel this visitor is in: the page says so, or the checkout they paid at remembered it.
@@ -134,11 +134,12 @@
   //   $297 Setup:   bCommerce buyers only
   //   $199 Design:  Setup buyers only
   // Shopify operator funnel (/shopify):
-  //   $297 Setup -> if declined, Setup in 3 x $99 -> $197 Premium Design -> if declined, $97 Refresh -> welcome
+  //   $1 bCommerce -> $297 Setup -> if declined, Setup in 3 x $99 -> $197 Premium Design -> if declined, $97 Refresh -> welcome
   function nextPage() {
     var p = state.purchases || {}, d = state.declined || {};
     if (FUNNEL === 'shopify') {
       var hasSetup = p.setup || p.setup_plan, hasDesign = p.premium_design || p.refresh;
+      if (!p.bcommerce && !d.bcommerce) return '/shopify-bcommerce';
       if (!hasSetup && !d.setup) return '/shopify-setup';
       if (!hasSetup && !d.setup_plan) return '/shopify-setup-plan';
       if (!hasDesign && !d.premium_design) return '/shopify-design';

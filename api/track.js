@@ -12,12 +12,13 @@ import { notifyGhl } from './_lib/ghl.js';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you',
-  'shopify', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome']);
+  'shopify', 'shopify-bcommerce', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome']);
 // Which offer each page sells, for Meta's ViewContent: [offer key, price in cents, name].
 const PAGE_OFFER = {
   blueprint: ['blueprint', OFFERS.blueprint.cents, OFFERS.blueprint.name],
   shopify: ['blueprint', BLUEPRINT_VARIANTS.shopify.cents, BLUEPRINT_VARIANTS.shopify.name],
   ...Object.fromEntries(['bcommerce', 'setup', 'design'].map((k) => [k, [k, OFFERS[k].cents, OFFERS[k].name]])),
+  'shopify-bcommerce': ['bcommerce', OFFERS.bcommerce.cents, OFFERS.bcommerce.name],
   'shopify-setup': ['setup', OFFERS.setup.cents, OFFERS.setup.name],
   'shopify-setup-plan': ['setup_plan', OFFERS.setup_plan.cents, OFFERS.setup_plan.name],
   'shopify-design': ['premium_design', OFFERS.premium_design.cents, OFFERS.premium_design.name],

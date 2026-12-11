@@ -416,10 +416,10 @@ test('Shopify funnel: $97 Growth Plan, bumps, 3 x $99 setup plan that ends, $197
 });
 
 test('Shopify pages are tracked and send ViewContent with their own offer', async () => {
-  for (const step of ['shopify', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome']) {
+  for (const step of ['shopify', 'shopify-bcommerce', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome']) {
     const r = await call(track, { session: 'sv', step, name: 'page_view', pageId: 'pg-' + step, url: 'https://x.test/' + step });
     assert.equal(r.status, 200, step);
   }
   const vc = calls.capi.filter((c) => c.data[0].event_name === 'ViewContent').map((c) => [c.data[0].custom_data.content_ids[0], c.data[0].custom_data.value]);
-  assert.deepEqual(vc, [['blueprint', 97], ['setup', 297], ['setup_plan', 99], ['premium_design', 197], ['refresh', 97]]);
+  assert.deepEqual(vc, [['blueprint', 97], ['bcommerce', 1], ['setup', 297], ['setup_plan', 99], ['premium_design', 197], ['refresh', 97]]);
 });
