@@ -82,6 +82,19 @@
       daily: (f.daily || []).map(function (r) { return { day: r.day, visitors: r.visitors, buyers: r.buyers, net: r.net_cents / 100, spend: spendByDay[r.day] || 0 }; })
     };
     m.rev = function (k) { return prod(k, 'initial_cents') / 100; };
+    // Shopify operator funnel (/shopify): its own steps and its own buyers, kept out of the Blueprint numbers above.
+    var sp = f.shopify_products || {};
+    var sprod = function (k, f2) { return (sp[k] && sp[k][f2]) || 0; };
+    var skeys = Object.keys(sp);
+    m.shop = {
+      visitors: step('shopify', 'visitors'), checkouts: step('shopify', 'checkout_starts'),
+      views: function (k) { return step(k, 'visitors'); }, buyers: function (k) { return sprod(k, 'buyers'); },
+      rev: function (k) { return sprod(k, 'initial_cents') / 100; },
+      initial: skeys.reduce(function (a, k) { return a + sprod(k, 'initial_cents'); }, 0) / 100,
+      renewal: skeys.reduce(function (a, k) { return a + sprod(k, 'renewal_cents'); }, 0) / 100,
+      refunded: skeys.reduce(function (a, k) { return a + sprod(k, 'refunded_cents'); }, 0) / 100
+    };
+    m.shop.net = m.shop.initial + m.shop.renewal - m.shop.refunded;
     m.valuePerBuyer = m.buyers ? m.initial / m.buyers : RULES.frontEndPrice;
     return m;
   }

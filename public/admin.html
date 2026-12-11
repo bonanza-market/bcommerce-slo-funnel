@@ -86,6 +86,13 @@
     </section>
   </div>
 
+  <section class="card section" id="shopSec">
+    <h2>Shopify funnel <small style="font:500 13px var(--body);color:var(--muted)">/shopify · $97 Growth Plan + Expert Review</small></h2>
+    <p class="sub" id="shopSub">Its own visitors and buyers. These buyers are not counted in the Blueprint numbers above.</p>
+    <div class="statgrid" id="shopStats"></div>
+    <div class="tablewrap" id="shopOffers"></div>
+  </section>
+
   <section class="card section">
     <h2>Offer scorecard</h2>
     <p class="sub">Each offer, judged against the rules at the bottom of the page.</p>
@@ -199,7 +206,7 @@
 
     renderSources(m);
     renderPeople(d.funnel.people || [], m.cc.ghl);
-    renderBars(m); renderChart(m.daily); renderDailyTable(m.daily); renderOffers(m); renderAds(); renderSubs(m);
+    renderBars(m); renderChart(m.daily); renderDailyTable(m.daily); renderOffers(m); renderShopify(m); renderAds(); renderSubs(m);
     $('rules').innerHTML = [
       'Front end ($47): <b>Kill or fix</b> when cost per buyer is above $' + RULES.frontEndPrice + ' on each of the last ' + RULES.killDays + ' days.',
       'Upsells: judged after ' + RULES.upsellMinViews + ' viewers. <b>Kill or rework</b> under ' + pct(RULES.upsellKillTake) + ' take rate.',
@@ -322,6 +329,32 @@
       return '<div class="bar"><span class="lbl">' + esc(r[0]) + '</span><div class="track"><div class="fill" style="width:' + (100 * r[1] / max) + '%"></div>' + mark + '</div>' +
         '<span class="val">' + r[1].toLocaleString() + (prev !== null ? '<small>' + (prev ? pct(r[1] / prev) : '–') + '</small>' : '') + '</span><span class="bench">' + bench + '</span></div>';
     }).join('');
+  }
+
+  function renderShopify(m) {
+    var S = m.shop;
+    var stats = [['Visitors', S.visitors.toLocaleString()], ['Opened checkout', S.checkouts.toLocaleString() + (S.visitors ? ' <small style="font:600 13px var(--body);color:var(--muted)">' + pct(S.checkouts / S.visitors) + '</small>' : '')],
+      ['$97 buyers', S.buyers('blueprint').toLocaleString() + (S.visitors ? ' <small style="font:600 13px var(--body);color:var(--muted)">' + pct(S.buyers('blueprint') / S.visitors) + '</small>' : '')],
+      ['Revenue (net of refunds)', usd(S.net)], ['Per buyer', S.buyers('blueprint') ? usd(S.initial / S.buyers('blueprint'), 2) : '–']];
+    $('shopStats').innerHTML = stats.map(function (t) { return '<div class="stat"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div></div>'; }).join('');
+    var fe = S.buyers('blueprint');
+    // [offer, page, product, who sees it]
+    var rows = [
+      ['$97 Growth Plan + Expert Review', S.visitors, 'blueprint'],
+      ['Bump: $37 Marketplace Map', fe, 'mapping'],
+      ['Bump: $47 Competitor Teardown', fe, 'teardown'],
+      ['$1/mo bCommerce (bump or page)', fe, 'bcommerce'],
+      ['$297 Setup', S.views('shopify-setup'), 'setup'],
+      ['3 × $99 Setup (downsell)', S.views('shopify-setup-plan'), 'setup_plan'],
+      ['$197 Premium Design', S.views('shopify-design'), 'premium_design'],
+      ['$97 Design Refresh (downsell)', S.views('shopify-refresh'), 'refresh']
+    ];
+    $('shopOffers').innerHTML = '<table><thead><tr><th>Offer</th><th class="n">Seen by</th><th class="n">Buyers</th><th class="n">Take rate</th><th class="n">Revenue</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        var b = S.buyers(r[2]);
+        return '<tr><td><b>' + r[0] + '</b></td><td class="n">' + r[1].toLocaleString() + '</td><td class="n">' + b.toLocaleString() + '</td><td class="n">' + (r[1] ? pct(b / r[1]) : '–') + '</td><td class="n">' + usd(S.rev(r[2])) + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<p class="note">Bumps are judged against all $97 buyers. "Seen by" for the pages counts unique visitors. ' + (S.visitors < 30 ? 'Under 30 visitors: too early to judge any of these rates.' : '') + '</p>';
   }
 
   function renderOffers(m) {
