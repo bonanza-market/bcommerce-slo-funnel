@@ -113,6 +113,7 @@ function postgrest(method, url, body, prefer = '') {
   if (path === 'rpc/analysis_rows') return res(200, analysisRows(body));
   if (path === 'rpc/funnel_people') return res(200, demo ? demo.people : db.customers.map((c) => ({ ...c, products: [], paid_cents: 0,
     ghl: db.ghl_log.filter((g) => g.customer_id === c.id).map((g) => ({ id: g.id, event: g.event, ok: g.ok, status: g.status, at: g.created_at })) })));
+  if (path === 'rpc/social_proof') return res(200, { recent: [{ city: 'Austin', region: 'TX', country: 'US', cents: 4700 }, { city: 'Denver', region: 'CO', country: 'US', cents: 9700 }], viewers: body.p_step === 'shopify' ? 3 : 0 });
   if (path === 'rpc/funnel_metrics') return res(200, demo ? demo.funnel(body) : { steps: {}, products: {}, daily: [], campaigns: [], bookings: db.bookings.length, subscriptions: {} });
   if (path === 'rpc/command_center') return res(200, demo ? { ...demo.cc, changes: [...db.cro_changes].reverse() } : { adsets: [], ads: [], payment_errors: 0,
     subscriptions: { by_status: {}, list: [], mrr_cents: 0, new_in_range: 0, canceled_in_range: 0 },

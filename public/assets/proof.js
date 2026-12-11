@@ -39,7 +39,7 @@
   function flag(cc) { return /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint.apply(null, cc.split('').map(function (c) { return 127397 + c.charCodeAt(0); })) : '📍'; }
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  fetch('/api/proof').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+  fetch('/api/proof?page=' + encodeURIComponent(document.body.dataset.step || 'blueprint')).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     if (!d) return;
     var queue = [];
     if (d.viewers >= 2) queue.push({ kind: 'view', icon: '<span class="proof-live"></span>', kicker: '<span class="proof-dot"></span>Live',
@@ -47,7 +47,7 @@
     (d.recent || []).forEach(function (r) {
       var p = place(r); if (!p) return;
       queue.push({ kind: 'buy', icon: '<span class="proof-flag">' + flag(r.country) + '</span><span class="proof-ok"></span>',
-        kicker: 'Verified purchase', title: 'Someone in <b>' + esc(p) + '</b>', sub: 'Got the Growth Blueprint · $47' });
+        kicker: 'Verified purchase', title: 'Someone in <b>' + esc(p) + '</b>', sub: r.cents === 9700 ? 'Got the Growth Plan + Expert Review · $97' : 'Got the Growth Blueprint · $47' });
     });
     // Lead with a buyer, then the viewer count, then the other buyers.
     if (queue.length > 1 && queue[0].kind === 'view') queue.splice(1, 0, queue.shift());
