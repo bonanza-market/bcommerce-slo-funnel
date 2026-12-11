@@ -6,7 +6,7 @@ import { insert, select, update } from './_lib/db.js';
 import { recordOrder, ensureCustomer } from './_lib/record.js';
 import { ensureRenewalSchedule, saveSubscription } from './_lib/subscription.js';
 import { notifyGhl } from './_lib/ghl.js';
-import { OFFERS } from './_lib/offers.js';
+import { OFFERS, ONE_TIME, MONTHLY } from './_lib/offers.js';
 
 const customerFields = (c) => ({ email: c.email, name: c.name, phone: c.phone, stripe_customer_id: c.id,
   utm_campaign: c.utm_campaign, utm_content: c.utm_content });
@@ -14,7 +14,7 @@ const customerFields = (c) => ({ email: c.email, name: c.name, phone: c.phone, s
 const handlers = {
   async 'payment_intent.succeeded'(pi) {
     const product = pi.metadata?.product;
-    if (!['blueprint', 'setup', 'design'].includes(product) || !pi.customer) return;
+    if (!(product === 'blueprint' || ONE_TIME.includes(product)) || !pi.customer) return;
     if (product === 'blueprint' && pi.payment_method) {
       const c = await stripe('GET', `/customers/${pi.customer}`);
       if (!c.invoice_settings?.default_payment_method) {
@@ -31,11 +31,12 @@ const handlers = {
     const inv = await stripe('GET', `/invoices/${evInv.id}`);
     if (!inv.subscription || !inv.amount_paid) return;
     const sub = await stripe('GET', `/subscriptions/${inv.subscription}`);
-    if (sub.metadata?.product !== 'bcommerce') return;
+    const product = sub.metadata?.product;
+    if (!MONTHLY.includes(product)) return;
     const initial = inv.billing_reason === 'subscription_create';
     if (initial) await ensureRenewalSchedule(sub);
-    await saveSubscription(sub);
-    await recordOrder({ id: inv.id, customerId: inv.customer, product: 'bcommerce', kind: initial ? 'initial' : 'renewal',
+    if (product === 'bcommerce') await saveSubscription(sub);
+    await recordOrder({ id: inv.id, customerId: inv.customer, product, kind: initial ? 'initial' : 'renewal',
       amountCents: inv.amount_paid, subscriptionId: sub.id, livemode: inv.livemode });
   },
 

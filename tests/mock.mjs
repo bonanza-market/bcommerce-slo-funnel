@@ -157,5 +157,5 @@ globalThis.fetch = async (input, init = {}) => {
 };
 
 export function reset() {
-  Object.values(db).forEach((t) => t.splice(0)); Object.values(calls).forEach((c) => c.splice(0)); idem.clear(); stripeState.livemode = true; ghlState.fail = false;
+  Object.values(db).forEach((t) => t.splice(0)); Object.values(calls).forEach((c) => c.splice(0)); idem.clear(); stripeState.livemode = true; stripeState.failNextSchedule = false; ghlState.fail = false;
 }

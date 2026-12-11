@@ -1,15 +1,15 @@
 // One-click upsells, charged to the card saved at checkout.
-//   offer=bcommerce -> subscription ($1/mo x 12, then renewal)
-//   offer=setup     -> one-time $297
-//   offer=design    -> one-time $199
+//   offer=bcommerce  -> subscription ($1/mo x 12, then renewal)
+//   offer=setup_plan -> subscription ($99/mo x 3, then it ends)
+//   anything in ONE_TIME (setup $297, design $199, mapping, teardown, premium_design, refresh) -> one-time charge
 // If the bank asks for 3-D Secure, the browser finishes it and calls back with `confirm`.
 import { json, handler, readJson, str, HttpError } from './_lib/util.js';
 import { stripe, StripeError } from './_lib/stripe.js';
 import { verifyToken } from './_lib/token.js';
 import { select } from './_lib/db.js';
 import { recordOrder } from './_lib/record.js';
-import { OFFERS, STATEMENT_SUFFIX } from './_lib/offers.js';
-import { introPrice, ensureRenewalSchedule, saveSubscription } from './_lib/subscription.js';
+import { OFFERS, ONE_TIME, MONTHLY, STATEMENT_SUFFIX } from './_lib/offers.js';
+import { firstPrice, ensureRenewalSchedule, saveSubscription } from './_lib/subscription.js';
 
 const declined = (msg) => new HttpError(402, msg || 'Your card was declined. You can continue without this offer.');
 
@@ -45,18 +45,18 @@ async function oneTime(product, customerId, pm, nonce, confirm, sourceUrl) {
   return { orderId: pi.id, value: pi.amount_received / 100 };
 }
 
-async function bcommerce(customerId, pm, nonce, confirm, sourceUrl) {
+async function monthly(product, customerId, pm, nonce, confirm, sourceUrl) {
   let sub;
   if (confirm) {
     sub = await stripe('GET', `/subscriptions/${confirm}`, { expand: ['latest_invoice.payment_intent'] });
-    if (sub.customer !== customerId || sub.metadata?.product !== 'bcommerce') throw new HttpError(400, 'Unknown subscription');
+    if (sub.customer !== customerId || sub.metadata?.product !== product) throw new HttpError(400, 'Unknown subscription');
   } else {
     sub = await stripe('POST', '/subscriptions', {
-      customer: customerId, items: [{ price: await introPrice() }], default_payment_method: pm,
+      customer: customerId, items: [{ price: await firstPrice(product) }], default_payment_method: pm,
       off_session: 'true', payment_behavior: 'allow_incomplete',
-      metadata: { product: 'bcommerce', funnel: 'bcommerce-slo' },
+      metadata: { product, funnel: 'bcommerce-slo' },
       expand: ['latest_invoice.payment_intent'],
-    }, { idempotencyKey: `sub-bcommerce-${customerId}-${nonce}` });
+    }, { idempotencyKey: `sub-${product}-${customerId}-${nonce}` });
   }
   const pi = sub.latest_invoice?.payment_intent;
   if (sub.status === 'incomplete' && pi?.status === 'requires_action') {
@@ -70,8 +70,8 @@ async function bcommerce(customerId, pm, nonce, confirm, sourceUrl) {
     throw declined(pi?.last_payment_error?.message);
   }
   await ensureRenewalSchedule(sub);
-  await saveSubscription(sub);
-  await recordOrder({ id: sub.latest_invoice.id, customerId, product: 'bcommerce', amountCents: sub.latest_invoice.amount_paid,
+  if (product === 'bcommerce') await saveSubscription(sub);
+  await recordOrder({ id: sub.latest_invoice.id, customerId, product, amountCents: sub.latest_invoice.amount_paid,
     subscriptionId: sub.id, livemode: sub.livemode, sourceUrl });
   return { orderId: sub.latest_invoice.id, value: sub.latest_invoice.amount_paid / 100 };
 }
@@ -80,7 +80,7 @@ export const POST = handler(async (request) => {
   const b = await readJson(request);
   const { customerId } = verifyToken(b.token);
   const offer = b.offer;
-  if (!['bcommerce', 'setup', 'design'].includes(offer)) throw new HttpError(400, 'Unknown offer');
+  if (!ONE_TIME.includes(offer) && !MONTHLY.includes(offer)) throw new HttpError(400, 'Unknown offer');
 
   const existing = await alreadyBought(customerId, offer);
   if (existing) return json({ orderId: existing.id, value: existing.amount_cents / 100, already: true });
@@ -92,8 +92,8 @@ export const POST = handler(async (request) => {
   const nonce = str(b.nonce, 40) || Date.now().toString(36);
   const confirm = str(b.confirm, 100);
   const sourceUrl = str(b.sourceUrl, 1000);
-  const result = offer !== 'bcommerce'
-    ? await oneTime(offer, customerId, pm, nonce, confirm, sourceUrl)
-    : await bcommerce(customerId, pm, nonce, confirm, sourceUrl);
+  const result = MONTHLY.includes(offer)
+    ? await monthly(offer, customerId, pm, nonce, confirm, sourceUrl)
+    : await oneTime(offer, customerId, pm, nonce, confirm, sourceUrl);
   return json(result);
 });

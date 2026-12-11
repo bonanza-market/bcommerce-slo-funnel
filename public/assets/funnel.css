@@ -500,3 +500,13 @@ body{background:#FBFCFB;letter-spacing:-.005em}
 .guarantee.g-tight{margin:12px 0 10px;padding:10px 12px;border-color:rgba(22,122,69,.28);background:var(--mint-soft)}
 .guarantee.g-tight svg{flex:0 0 26px}
 .guarantee.g-tight p{font-size:13px}
+
+/* ---- Shopify operator funnel ---- */
+.foot-legal{margin:16px auto 0;max-width:760px;font-size:12px;line-height:1.55;color:#8E9893}
+.prog{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:0;padding:0;list-style:none;font:600 11.5px var(--text);color:var(--muted)}
+.prog li{white-space:nowrap;padding:4px 8px;border-radius:999px;background:#fff;border:1px solid var(--line)}
+.prog li.done{background:var(--mint-soft);border-color:var(--mint-soft);color:var(--mint-deep)}
+.prog li.now{background:var(--ink);border-color:var(--ink);color:#fff}
+.book{margin-top:18px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.book .cta{max-width:420px}
+.price b{white-space:nowrap}

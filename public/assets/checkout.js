@@ -5,6 +5,8 @@
   if (!form) return;
   // Price and offer variant come from the page: <body data-price-cents="4700" data-variant="standard">.
   var CENTS = Number(document.body.dataset.priceCents || 4700), VARIANT = document.body.dataset.variant || 'standard';
+  // What the main item is called: <body data-product-name="..." data-product-short="...">.
+  var PRODUCT = document.body.dataset.productName || 'Personalized Growth Blueprint', SHORT = document.body.dataset.productShort || 'Blueprint';
   var HOME = location.pathname;
   var statusEl = form.querySelector('[data-buy] .status'), stripe, elements;
 
@@ -19,7 +21,7 @@
     if (!opened) {
       opened = true;
       F.track('checkout_start');
-      F.pixel('track', 'InitiateCheckout', { value: CENTS / 100, currency: 'USD', content_name: 'Personalized Growth Blueprint', content_ids: ['blueprint'], content_type: 'product', num_items: 1 }, { eventID: IC_ID });
+      F.pixel('track', 'InitiateCheckout', { value: CENTS / 100, currency: 'USD', content_name: PRODUCT, content_ids: ['blueprint'], content_type: 'product', num_items: 1 }, { eventID: IC_ID });
     }
     mountStripe();
     // On phones, don't pop the keyboard: it would cover the one-tap Apple Pay / Google Pay button.
@@ -72,7 +74,7 @@
     var total = CENTS + picked.reduce(function (t, b) { return t + Number(b.dataset.cents); }, 0);
     if (totalEl) totalEl.textContent = money(total);
     if (noteEl) noteEl.textContent = picked.length
-      ? 'Today: Blueprint ' + money(CENTS) + picked.map(function (b) { return ' + ' + b.dataset.label; }).join('') +
+      ? 'Today: ' + SHORT + ' ' + money(CENTS) + picked.map(function (b) { return ' + ' + b.dataset.label; }).join('') +
         (picked.some(function (b) { return b.dataset.bump === 'bcommerce'; }) ? ' · bCommerce is then $39.99/mo after 12 months, cancel any time' : '')
       : NOTE_TEXT;
     if (btn.getAttribute('aria-busy') !== 'true') payLbl.textContent = picked.length ? 'Complete My Order: ' + money(total) + ' today' : PAY_TEXT;
@@ -86,21 +88,24 @@
   var contact = {};
   function complete(paymentIntentId, bumps) {
     return F.post('/api/checkout-complete', { paymentIntentId: paymentIntentId, sourceUrl: location.href }).then(function (r) {
-      F.setState({ token: r.token, am: r.am || {}, contact: { name: contact.name, email: contact.email, phone: contact.phone }, purchases: {}, declined: {}, pendingBumps: null });
-      F.purchased('blueprint', r.orderId, r.value, 'Personalized Growth Blueprint');
+      F.setState({ token: r.token, am: r.am || {}, contact: { name: contact.name, email: contact.email, phone: contact.phone }, purchases: {}, declined: {}, pendingBumps: null,
+        funnel: document.body.dataset.funnel || 'blueprint' });
+      F.purchased('blueprint', r.orderId, r.value, PRODUCT);
       var failed = [];
       var chain = Promise.resolve();
       (bumps || []).forEach(function (offer) {
         var box = form.querySelector('[data-bump="' + offer + '"]');
         chain = chain.then(function () {
-          F.showStatus(statusEl, 'info', 'Blueprint paid. Adding ' + (box ? box.dataset.label : offer) + '…');
+          F.showStatus(statusEl, 'info', SHORT + ' paid. Adding ' + (box ? box.dataset.label : offer) + '…');
           return F.charge(offer, box ? box.dataset.name : offer).then(function () { F.track('bump_purchase', { offer: offer }); })
             .catch(function (e) { failed.push(offer); F.track('upsell_error', { offer: offer, bump: true, message: String(e.message).slice(0, 200) }); });
         });
       });
       return chain.then(function () {
         F.showStatus(statusEl, failed.length ? 'info' : 'good', failed.length
-          ? 'Your Blueprint is paid. We could not add one extra item, so you can try it again on the next page.'
+          ? (document.body.dataset.funnel === 'shopify'
+            ? 'Your ' + SHORT + ' is paid. We could not add one extra item. Email us and we will add it for you.'
+            : 'Your Blueprint is paid. We could not add one extra item, so you can try it again on the next page.')
           : 'Payment received. Taking you to your next step…');
         setTimeout(function () { location.href = F.nextPage(); }, failed.length ? 1800 : 300);
       });
@@ -156,7 +161,7 @@
     ece.on('click', function (ev) {
       F.track('wallet_click', { type: ev.expressPaymentType });
       ev.resolve({ emailRequired: true, phoneNumberRequired: false, billingAddressRequired: false,
-        lineItems: [{ name: 'Personalized Growth Blueprint', amount: CENTS }] });
+        lineItems: [{ name: PRODUCT, amount: CENTS }] });
     });
     ece.on('confirm', function (ev) {
       var bd = ev.billingDetails || {};

@@ -381,3 +381,45 @@ test('robots are not counted and every event gets a device', async () => {
   await call(track, { ...ev, session: 'sdesk' }, { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
   assert.deepEqual(db.events.map((e) => e.meta.device), ['mobile', 'desktop']);
 });
+
+test('Shopify funnel: $97 Growth Plan, bumps, 3 x $99 setup plan that ends, $197 design, $97 refresh', async () => {
+  const { pi, token } = await buyBlueprint('pm_card', 'ss', 'shopify');
+  assert.equal(pi.amount, 9700);
+  assert.equal(pi.metadata.variant, 'shopify');
+  assert.equal(calls.ghl.find((g) => g.event === 'purchase').product_name, 'Growth Plan + Expert Review');
+  assert.equal(calls.capi.find((c) => c.data[0].event_name === 'Purchase').data[0].custom_data.value, 97);
+
+  for (const [offer, value] of [['mapping', 37], ['teardown', 47], ['premium_design', 197], ['refresh', 97]]) {
+    const r = await call(upsell, { token, offer, nonce: 'n-' + offer });
+    assert.equal(r.status, 200, offer + ' ' + JSON.stringify(r.body));
+    assert.equal(r.body.value, value);
+  }
+
+  const plan = await call(upsell, { token, offer: 'setup_plan', nonce: 'np' });
+  assert.equal(plan.status, 200, JSON.stringify(plan.body));
+  assert.equal(plan.body.value, 99);
+  const sched = Object.values(stripeState.schedules).at(-1);
+  assert.equal(sched.update.end_behavior, 'cancel');
+  assert.equal(sched.update['phases[0][iterations]'], '3');
+  assert.equal(sched.update['phases[1][items][0][price]'], undefined);
+  assert.equal(db.subscriptions.length, 0);   // the bCommerce subscription list stays bCommerce only
+
+  // Installment 2 arrives by webhook and is recorded as a setup_plan renewal.
+  const sub = Object.values(stripeState.subs).at(-1);
+  stripeState.invoices = { in_p2: { id: 'in_p2', subscription: sub.id, customer: sub.customer, amount_paid: 9900, billing_reason: 'subscription_cycle' } };
+  await webhook(signed({ id: 'evt_p2', type: 'invoice.paid', data: { object: { id: 'in_p2' } } }));
+  assert.deepEqual(db.orders.map((o) => [o.product, o.kind, o.amount_cents]), [
+    ['blueprint', 'initial', 9700], ['mapping', 'initial', 3700], ['teardown', 'initial', 4700], ['premium_design', 'initial', 19700],
+    ['refresh', 'initial', 9700], ['setup_plan', 'initial', 9900], ['setup_plan', 'renewal', 9900]]);
+
+  assert.equal((await call(upsell, { token, offer: 'nope', nonce: 'x' })).status, 400);
+});
+
+test('Shopify pages are tracked and send ViewContent with their own offer', async () => {
+  for (const step of ['shopify', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome']) {
+    const r = await call(track, { session: 'sv', step, name: 'page_view', pageId: 'pg-' + step, url: 'https://x.test/' + step });
+    assert.equal(r.status, 200, step);
+  }
+  const vc = calls.capi.filter((c) => c.data[0].event_name === 'ViewContent').map((c) => [c.data[0].custom_data.content_ids[0], c.data[0].custom_data.value]);
+  assert.deepEqual(vc, [['blueprint', 97], ['setup', 297], ['setup_plan', 99], ['premium_design', 197], ['refresh', 97]]);
+});

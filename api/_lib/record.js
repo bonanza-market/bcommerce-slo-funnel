@@ -4,7 +4,7 @@ import { insert, select } from './db.js';
 import { stripe } from './stripe.js';
 import { sendCapi } from './meta.js';
 import { notifyGhl } from './ghl.js';
-import { OFFERS } from './offers.js';
+import { OFFERS, blueprintName } from './offers.js';
 
 export async function ensureCustomer(customerId) {
   const rows = await select('customers', `id=eq.${encodeURIComponent(customerId)}&limit=1`);
@@ -28,7 +28,7 @@ export async function recordOrder({ id, customerId, product, kind = 'initial', a
   }], { ignoreDuplicates: true });
   if (!inserted.length) return { inserted: false };
 
-  const offer = OFFERS[product];
+  const offer = product === 'blueprint' ? { ...OFFERS.blueprint, name: blueprintName(variant) } : OFFERS[product];
   const tasks = [notifyGhl(kind === 'renewal' ? 'renewal' : 'purchase', {
     ...pick(customer), product, product_name: offer.name, amount: amountCents / 100, currency: 'usd',
     order_id: id, subscription_id: subscriptionId || null, livemode: !!livemode,

@@ -38,7 +38,14 @@
     window.fbq.apply(null, arguments);
   }
   var PAGE_ID = uid();
-  var OFFER_INFO = { blueprint: ['Personalized Growth Blueprint', 47], bcommerce: ['bCommerce Platform', 1], setup: ['bCommerce Professional Setup', 297], design: ['bCommerce Custom Design', 199] };
+  // Page step -> [offer name, price, offer key] for Meta's ViewContent and the "already bought" skip.
+  var OFFER_INFO = { blueprint: ['Personalized Growth Blueprint', 47, 'blueprint'], bcommerce: ['bCommerce Platform', 1, 'bcommerce'],
+    setup: ['bCommerce Professional Setup', 297, 'setup'], design: ['bCommerce Custom Design', 199, 'design'],
+    shopify: ['Growth Plan + Expert Review', 97, 'blueprint'], 'shopify-setup': ['bCommerce Professional Setup', 297, 'setup'],
+    'shopify-setup-plan': ['bCommerce Professional Setup (3 payments)', 99, 'setup_plan'],
+    'shopify-design': ['Premium Store Design', 197, 'premium_design'], 'shopify-refresh': ['Store Design Refresh', 97, 'refresh'] };
+  // Which funnel this visitor is in: the page says so, or the checkout they paid at remembered it.
+  var FUNNEL = document.body.dataset.funnel || state.funnel || 'blueprint';
   configP.then(function (cfg) {
     TEST_MODE = !!cfg.testMode;
     if (!cfg.pixelId) return;
@@ -49,7 +56,7 @@
     window.fbq('init', cfg.pixelId, Object.assign({ external_id: session }, state.am || {}));
     window.fbq('track', 'PageView', {}, { eventID: 'pv-' + PAGE_ID });
     var vc = OFFER_INFO[STEP];
-    if (vc) window.fbq('track', 'ViewContent', { content_name: vc[0], content_ids: [STEP], content_type: 'product', value: vc[1], currency: 'USD' }, { eventID: 'vc-' + PAGE_ID });
+    if (vc) window.fbq('track', 'ViewContent', { content_name: vc[0], content_ids: [vc[2]], content_type: 'product', value: vc[1], currency: 'USD' }, { eventID: 'vc-' + PAGE_ID });
   });
 
   // ---- first-party events ----
@@ -126,8 +133,18 @@
   //   $1 bCommerce: every Blueprint buyer who has not bought or declined it
   //   $297 Setup:   bCommerce buyers only
   //   $199 Design:  Setup buyers only
+  // Shopify operator funnel (/shopify):
+  //   $297 Setup -> if declined, Setup in 3 x $99 -> $197 Premium Design -> if declined, $97 Refresh -> welcome
   function nextPage() {
     var p = state.purchases || {}, d = state.declined || {};
+    if (FUNNEL === 'shopify') {
+      var hasSetup = p.setup || p.setup_plan, hasDesign = p.premium_design || p.refresh;
+      if (!hasSetup && !d.setup) return '/shopify-setup';
+      if (!hasSetup && !d.setup_plan) return '/shopify-setup-plan';
+      if (!hasDesign && !d.premium_design) return '/shopify-design';
+      if (!hasDesign && !d.refresh) return '/shopify-refresh';
+      return '/shopify-welcome';
+    }
     if (!p.bcommerce && !d.bcommerce) return '/bcommerce';
     if (p.bcommerce && !p.setup && !d.setup) return '/setup';
     if (p.setup && !p.design && !d.design) return '/design';
@@ -255,9 +272,10 @@
 
   // Upsell pages need the order from step 1; ?preview=1 lets you look at them without buying.
   var preview = q.get('preview') === '1';
-  if (document.body.dataset.needsOrder === 'true' && !state.token && !preview) { location.replace('/blueprint'); return; }
+  if (document.body.dataset.needsOrder === 'true' && !state.token && !preview) { location.replace(FUNNEL === 'shopify' ? '/shopify' : '/blueprint'); return; }
   // Already bought this offer (e.g. as an order bump at checkout): skip straight past it.
-  if (OFFER_INFO[STEP] && STEP !== 'blueprint' && (state.purchases || {})[STEP] && !preview) { location.replace(nextPage()); return; }
+  var OFFER_KEY = OFFER_INFO[STEP] && OFFER_INFO[STEP][2];
+  if (OFFER_KEY && OFFER_KEY !== 'blueprint' && (state.purchases || {})[OFFER_KEY] && !preview) { location.replace(nextPage()); return; }
 
   // Page view (first-party + server-side Meta copy). Waits briefly for the Pixel's _fbp cookie so the
   // server event carries it; sends immediately if the visitor leaves first.
@@ -271,7 +289,7 @@
   window.addEventListener('pagehide', sendPageView);
 
   window.Funnel = {
-    step: STEP, session: session, attribution: attr, preview: preview,
+    step: STEP, funnel: FUNNEL, session: session, attribution: attr, preview: preview,
     state: function () { return state; }, setState: setState,
     track: track, post: post, pixel: pixel, loadStripe: loadStripe, purchased: purchased,
     busy: busy, showStatus: showStatus, wireUpsell: wireUpsell, charge: charge, nextPage: nextPage, fbc: fbc, cookie: cookie, uid: uid, config: configP

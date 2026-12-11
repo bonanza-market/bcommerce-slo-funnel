@@ -5,13 +5,24 @@ import { insert } from './_lib/db.js';
 import { sendCapi, geoFromRequest } from './_lib/meta.js';
 import { verifyToken } from './_lib/token.js';
 import { ensureCustomer } from './_lib/record.js';
-import { OFFERS } from './_lib/offers.js';
+import { OFFERS, BLUEPRINT_VARIANTS } from './_lib/offers.js';
 import { isMetaNetwork } from './_lib/robots.js';
 import { notifyGhl } from './_lib/ghl.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you']);
+const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you',
+  'shopify', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome']);
+// Which offer each page sells, for Meta's ViewContent: [offer key, price in cents, name].
+const PAGE_OFFER = {
+  blueprint: ['blueprint', OFFERS.blueprint.cents, OFFERS.blueprint.name],
+  shopify: ['blueprint', BLUEPRINT_VARIANTS.shopify.cents, BLUEPRINT_VARIANTS.shopify.name],
+  ...Object.fromEntries(['bcommerce', 'setup', 'design'].map((k) => [k, [k, OFFERS[k].cents, OFFERS[k].name]])),
+  'shopify-setup': ['setup', OFFERS.setup.cents, OFFERS.setup.name],
+  'shopify-setup-plan': ['setup_plan', OFFERS.setup_plan.cents, OFFERS.setup_plan.name],
+  'shopify-design': ['premium_design', OFFERS.premium_design.cents, OFFERS.premium_design.name],
+  'shopify-refresh': ['refresh', OFFERS.refresh.cents, OFFERS.refresh.name],
+};
 const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error',
   'video_sound', 'video_25', 'video_50', 'video_75', 'video_95', 'scroll',
   'email_typed', 'pay_click', 'checkout_close', 'bump_on', 'bump_off', 'bump_purchase',
@@ -41,7 +52,8 @@ export const POST = handler(async (request) => {
   // "your Blueprint is waiting" email if no purchase follows. Paying sends 'checkout_started', then 'purchase'.
   const leadEmail = b.name === 'email_typed' && b.lead && typeof b.lead === 'object' ? str(b.lead.email, 200)?.toLowerCase() : null;
   if (leadEmail && EMAIL.test(leadEmail)) tasks.push(notifyGhl('checkout_email', { email: leadEmail, name: str(b.lead.name, 120),
-    phone: str(b.lead.phone, 40), session, product: 'blueprint', product_name: 'Personalized Growth Blueprint',
+    phone: str(b.lead.phone, 40), session, product: 'blueprint', product_name: PAGE_OFFER[b.step]?.[2] || OFFERS.blueprint.name,
+    offer_variant: b.step === 'shopify' ? 'shopify' : undefined,
     checkout_url: 'https://slo.bcommerce360.com/' + b.step, ...attr }));
 
   const pageId = str(b.pageId, 64);
@@ -53,9 +65,9 @@ export const POST = handler(async (request) => {
     const common = { customer, sourceUrl: str(b.url, 1000), ip: clientIp(request), userAgent: request.headers.get('user-agent'),
       fbp: str(b.fbp, 300), fbc: str(b.fbc, 300) };
     tasks.push(sendCapi({ ...common, eventName: 'PageView', eventId: `pv-${pageId}` }));
-    const offer = OFFERS[b.step];
-    if (offer) tasks.push(sendCapi({ ...common, eventName: 'ViewContent', eventId: `vc-${pageId}`, value: offer.cents / 100,
-      contentName: offer.name, contentIds: [offer.key] }));
+    const offer = PAGE_OFFER[b.step];
+    if (offer) tasks.push(sendCapi({ ...common, eventName: 'ViewContent', eventId: `vc-${pageId}`, value: offer[1] / 100,
+      contentName: offer[2], contentIds: [offer[0]] }));
   }
   await Promise.all(tasks);
   return json({ ok: true });

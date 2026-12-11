@@ -3,7 +3,7 @@
 import { json, handler, readJson, str, attribution, clientIp, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';
 import { insert } from './_lib/db.js';
-import { OFFERS, STATEMENT_SUFFIX, BLUEPRINT_VARIANTS, blueprintVariant } from './_lib/offers.js';
+import { STATEMENT_SUFFIX, BLUEPRINT_VARIANTS, blueprintVariant, blueprintName } from './_lib/offers.js';
 import { sendCapi, geoFromRequest } from './_lib/meta.js';
 import { notifyGhl } from './_lib/ghl.js';
 
@@ -21,9 +21,9 @@ export const POST = handler(async (request) => {
 
   const attr = attribution(b.attribution);
   const ip = clientIp(request), ua = str(request.headers.get('user-agent'), 400);
-  const offer = OFFERS.blueprint;
   const variant = blueprintVariant(b.variant);
   const cents = BLUEPRINT_VARIANTS[variant].cents;
+  const offer = { name: blueprintName(variant) };
 
   const customer = await stripe('POST', '/customers', {
     email, name, phone: phone || undefined,

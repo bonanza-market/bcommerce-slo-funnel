@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>You're In | bCommerce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/funnel.css">
+</head>
+<body data-step="shopify-welcome" data-funnel="shopify">
+
+<div class="brand"><div class="wrap"><img src="/assets/logo.png" alt="bCommerce360" width="800" height="158"></div></div>
+
+<header class="hero" style="padding-bottom:64px">
+  <div class="wrap center">
+    <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true" style="margin:0 auto 14px;display:block"><circle cx="12" cy="12" r="11" fill="#84E3A8"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#0E0E0E" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>You're In. <em>Here's What Happens Next.</em></h1>
+    <p class="sub">Your order is confirmed. Your receipt and next steps are on their way to your inbox.</p>
+    <ul class="bought" id="bought" hidden></ul>
+  </div>
+</header>
+
+<section class="sec soft">
+  <div class="wrap">
+    <h2 class="h2">Your Next <em>3 Steps</em></h2>
+    <div class="cards3">
+      <div class="card3"><span class="num">1</span><h3>Answer your Growth Plan questions</h3><p>Check your inbox for your Growth Plan questions. About 10 minutes: what you sell, where you sell it, what you spend, what's working.</p><p><b>Use the same email you used at checkout.</b> Nothing after a few minutes? Check spam and promotions.</p></div>
+      <div class="card3"><span class="num">2</span><h3>Book your expert review</h3><p>Pick a time that works for you. Bring your plan; we'll walk through your numbers together.</p>
+        <div class="book" id="book-live" hidden><a class="cta" id="book-link" href="#" target="_blank" rel="noopener"><span class="lbl">Book My Expert Review</span></a></div>
+        <p id="book-email"><b>We'll email you a link to book your call within 1 business day.</b></p>
+      </div>
+      <div class="card3"><span class="num">3</span><h3 id="step3-h">Watch for your onboarding email</h3>
+        <p data-if="setup">You added Professional Setup. Within 1 business day we'll email your access checklist. You're live about 5 days after we receive it.</p>
+        <p data-if="design">You added store design. We'll email you a short design brief so we can start.</p>
+        <p data-if="none">Ready to put your plan to work? Reply to your receipt email any time and we'll help you with the next step.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="read center">
+    <h2 class="h2">Something Not Working?</h2>
+    <p class="lead">Email <a href="mailto:quincy@bonanza.com">quincy@bonanza.com</a> and our team will help. Include the email address on your receipt so we can find your order quickly. Never send passwords or login details by email.</p>
+  </div>
+</section>
+
+<footer class="foot"><img src="/assets/logo-white.png" alt="bCommerce360" width="800" height="158" class="foot-logo"><br>Sell everywhere. Operate from one place.
+  <p class="foot-legal">Results vary and depend on your store, products, market and effort. We make no income guarantees. Shopify is a trademark of Shopify Inc. bCommerce360 is not affiliated with or endorsed by Shopify.</p>
+</footer>
+
+<script src="/assets/funnel.js"></script>
+<script>
+(function () {
+  if (!window.Funnel) return;
+  var F = window.Funnel, p = F.state().purchases || {};
+  var items = [
+    ['blueprint', 'Growth Plan + Expert Review', '$97'], ['bcommerce', 'bCommerce360 Platform', '$1/mo'],
+    ['mapping', 'Marketplace Expansion Map', '$37'], ['teardown', 'Competitor Teardown', '$47'],
+    ['setup', 'Professional Setup', '$297'], ['setup_plan', 'Professional Setup', '3 × $99'],
+    ['premium_design', 'Premium Store Design', '$197'], ['refresh', 'Store Design Refresh', '$97']
+  ];
+  var list = document.getElementById('bought');
+  items.forEach(function (it) {
+    if (!p[it[0]]) return;
+    var li = document.createElement('li');
+    li.innerHTML = '<span></span><span></span>'; li.children[0].textContent = it[1]; li.children[1].textContent = it[2];
+    list.appendChild(li); list.hidden = false;
+  });
+  var has = { setup: !!(p.setup || p.setup_plan), design: !!(p.premium_design || p.refresh) };
+  has.none = !has.setup && !has.design;
+  document.querySelectorAll('[data-if]').forEach(function (el) { el.hidden = !has[el.dataset.if]; });
+  F.config.then(function (cfg) {
+    if (!cfg.bookingUrl) return;
+    var c = F.state().contact || {}, u; try { u = new URL(cfg.bookingUrl); } catch (e) { return; }
+    if (c.email) u.searchParams.set('email', c.email);
+    if (c.name) u.searchParams.set('name', c.name);
+    if (c.phone) u.searchParams.set('phone', c.phone);
+    var a = document.getElementById('book-link'); a.href = u.toString();
+    a.addEventListener('click', function () { F.track('cta_click', { cta: 'book_expert' }); });
+    document.getElementById('book-live').hidden = false; document.getElementById('book-email').hidden = true;
+  });
+})();
+</script>
+</body>
+</html>

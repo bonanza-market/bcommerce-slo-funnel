@@ -6,6 +6,10 @@ import { ensureCustomer } from './record.js';
 
 export const introPrice = () => ensurePrice('bcommerce_intro_monthly_100', {
   productName: 'bCommerce Platform (first 12 months)', unitAmount: OFFERS.bcommerce.cents, interval: 'month' });
+export const setupPlanPrice = () => ensurePrice(`setup_plan_monthly_${OFFERS.setup_plan.cents}`, {
+  productName: 'bCommerce Professional Setup (3 monthly payments)', unitAmount: OFFERS.setup_plan.cents, interval: 'month' });
+export const firstPrice = (product) => (product === 'setup_plan' ? setupPlanPrice() : introPrice());
+
 export const renewalPrice = () => { const c = renewalCents(); return ensurePrice(`bcommerce_monthly_${c}`, {
   productName: 'bCommerce Platform', unitAmount: c, interval: 'month' }); };
 
@@ -14,6 +18,7 @@ export const renewalPrice = () => { const c = renewalCents(); return ensurePrice
 // briefly and adopts the schedule the other one created.
 export async function ensureRenewalSchedule(sub) {
   if (sub.schedule) return sub.schedule;
+  const plan = sub.metadata?.product === 'setup_plan';
   let schedule;
   try {
     schedule = await stripe('POST', '/subscription_schedules', { from_subscription: sub.id },
@@ -27,7 +32,11 @@ export async function ensureRenewalSchedule(sub) {
     throw e;
   }
   const intro = sub.items.data[0].price.id;
-  await stripe('POST', `/subscription_schedules/${schedule.id}`, {
+  // bCommerce: 12 intro months, then the renewal price for good. Setup plan: 3 payments, then it ends.
+  await stripe('POST', `/subscription_schedules/${schedule.id}`, plan ? {
+    end_behavior: 'cancel', proration_behavior: 'none',
+    phases: [{ items: [{ price: intro }], start_date: schedule.phases[0].start_date, iterations: OFFERS.setup_plan.installments }],
+  } : {
     end_behavior: 'release', proration_behavior: 'none',
     phases: [
       { items: [{ price: intro }], start_date: schedule.phases[0].start_date, iterations: OFFERS.bcommerce.introMonths },
