@@ -77,7 +77,11 @@
     if (!cfg.bookingUrl) return;
     var c = F.state().contact || {}, u; try { u = new URL(cfg.bookingUrl); } catch (e) { return; }
     if (c.email) u.searchParams.set('email', c.email);
-    if (c.name) u.searchParams.set('name', c.name);
+    if (c.name) {
+      var parts = String(c.name).trim().split(/\s+/);
+      u.searchParams.set('name', c.name); u.searchParams.set('full_name', c.name);
+      u.searchParams.set('first_name', parts[0]); if (parts.length > 1) u.searchParams.set('last_name', parts.slice(1).join(' '));
+    }
     if (c.phone) u.searchParams.set('phone', c.phone);
     var a = document.getElementById('book-link'); a.href = u.toString();
     a.addEventListener('click', function () { F.track('cta_click', { cta: 'book_expert' }); });
