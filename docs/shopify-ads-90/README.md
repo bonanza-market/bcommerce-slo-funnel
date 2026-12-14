@@ -2206,3 +2206,12 @@ Ad sets: dr 120257606006410583, pi 120257606029160583, hso 120257606045680583, b
 > Keep Shopify. Keep your products and suppliers. 30-day money-back guarantee.
 > 
 > 👉 Tap Learn more to get your Growth Plan.
+
+## Video (added Dec 14)
+
+Ad set F7 Video 120257641832990583: US, 25-60, same targeting, $5/day. It uses the existing Blueprint video (2866833380383918) with $97 Growth Plan copy, linking to /shopify.
+- V1 Founder: ad 120257641833960583
+- V2 90-day plan: ad 120257641835180583
+- V3 Profit leak: ad 120257641836560583
+
+On Dec 14 the campaign was set to run only F7 Video. The 6 static ad sets are paused.
