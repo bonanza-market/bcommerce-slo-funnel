@@ -2215,3 +2215,12 @@ Ad set F7 Video 120257641832990583: US, 25-60, same targeting, $5/day. It uses t
 - V3 Profit leak: ad 120257641836560583
 
 On Dec 14 the campaign was set to run only F7 Video. The 6 static ad sets are paused.
+
+## Restructure (Dec 15)
+
+Cost per 1,000 views was $173 and cost per link click was $10.64. The link click rate was healthy at 1.63%, so the audience was the problem, not the creative. The 7 old ad sets are paused. 3 new ad sets run at $20/day each, $60/day in total:
+- Targeting: US, Shopify interest as a suggestion, Advantage+ audience on, no business-owner requirement.
+- Optimised for Initiate checkout until about 10 purchases, then switch to Purchase.
+- G1 Direct response 120257657357390583: S08, S14, S01, S04, S07, S15
+- G2 Proof + Meme 120257657365490583: S76, S75, S63, S62, S64, S77
+- G3 Video 120257657374680583: V1, V2, V3
