@@ -139,6 +139,13 @@
   function mountWallets() {
     var box = document.getElementById('wallets');
     if (!box) return;
+    // Facebook and Instagram's in-app browsers report Apple Pay as available, but the Apple Pay sheet never opens there:
+    // buyers tapped the button again and again and gave up. In those browsers we show only the card form.
+    if (/FBAN|FBAV|FB_IAB|FBIOS|Instagram/i.test(navigator.userAgent)) {
+      box.parentNode && box.parentNode.removeChild(box);
+      F.track('wallet_none', { reason: 'in_app_browser', ua: navigator.userAgent.slice(0, 160) });
+      return;
+    }
     var ece = elements.create('expressCheckout', {
       paymentMethods: { applePay: 'always', googlePay: 'always', link: 'never', paypal: 'never', amazonPay: 'never' },
       buttonType: { applePay: 'buy', googlePay: 'buy' }, buttonHeight: 48, layout: { maxColumns: 1, maxRows: 2 }
@@ -159,10 +166,11 @@
       F.track('wallet_error', { message: String((ev && ev.error && ev.error.message) || 'loaderror').slice(0, 200) });
     });
     ece.on('click', function (ev) {
-      F.track('wallet_click', { type: ev.expressPaymentType });
+      F.track('wallet_click', { type: ev.expressPaymentType, ua: navigator.userAgent.slice(0, 160) });
       ev.resolve({ emailRequired: true, phoneNumberRequired: false, billingAddressRequired: false,
         lineItems: [{ name: PRODUCT, amount: CENTS }] });
     });
+    ece.on('cancel', function () { F.track('wallet_cancel', {}); });
     ece.on('confirm', function (ev) {
       var bd = ev.billingDetails || {};
       var email = (bd.email || '').trim();
