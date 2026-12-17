@@ -423,3 +423,27 @@ test('Shopify pages are tracked and send ViewContent with their own offer', asyn
   const vc = calls.capi.filter((c) => c.data[0].event_name === 'ViewContent').map((c) => [c.data[0].custom_data.content_ids[0], c.data[0].custom_data.value]);
   assert.deepEqual(vc, [['blueprint', 97], ['bcommerce', 1], ['setup', 297], ['setup_plan', 99], ['premium_design', 197], ['refresh', 97]]);
 });
+
+test('outreach signup (/start): card saved with a SetupIntent, then the $1 subscription; never sent to Meta', async () => {
+  const c = await call(checkout, { mode: 'signup', session: 'out1', name: 'Grace Hopper', email: 'grace@example.com', phone: '+1 555 0101',
+    sourceUrl: 'https://slo.bcommerce360.com/start?rep=ali', attribution: { utm_source: 'outreach' } });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  assert.ok(c.body.setupIntentId.startsWith('seti_'));
+  assert.ok(!calls.stripe.some((x) => x.path === '/payment_intents'), 'no Blueprint payment');
+  const unconfirmed = await call(complete, { setupIntentId: c.body.setupIntentId });
+  assert.equal(unconfirmed.status, 402);
+  const si = stripeState.sis[c.body.setupIntentId]; si.status = 'succeeded'; si.payment_method = 'pm_card';
+  const done = await call(complete, { setupIntentId: si.id });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  assert.equal(stripeState.customers[si.customer].invoice_settings.default_payment_method, 'pm_card');
+  const capiBefore = calls.capi.length;
+  const sub = await call(upsell, { token: done.body.token, offer: 'bcommerce', nonce: 'n1' });
+  assert.equal(sub.status, 200, JSON.stringify(sub.body));
+  assert.equal(db.orders.length, 1); assert.equal(db.orders[0].product, 'bcommerce');
+  assert.equal(calls.capi.length, capiBefore, 'no CAPI for outreach orders');
+  assert.ok(calls.ghl.some((g) => g.event === 'purchase' && g.product === 'bcommerce' && g.funnel_source === 'outreach'));
+  assert.ok(calls.ghl.some((g) => g.event === 'checkout_started' && g.offer_variant === 'outreach'));
+  // A Blueprint payment id can't be passed off as a signup, and a signup id can't unlock anything else.
+  const bad = await call(complete, { setupIntentId: 'pi_1' });
+  assert.equal(bad.status, 400);
+});

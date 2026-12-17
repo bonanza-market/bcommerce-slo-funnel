@@ -33,9 +33,12 @@ export async function recordOrder({ id, customerId, product, kind = 'initial', a
     ...pick(customer), product, product_name: offer.name, amount: amountCents / 100, currency: 'usd',
     order_id: id, subscription_id: subscriptionId || null, livemode: !!livemode,
     ...(product === 'blueprint' ? { offer_variant: variant || 'standard' } : {}),
+    ...(String(customer.landing_url || '').includes('/start') ? { funnel_source: 'outreach' } : {}),
   })];
   // Renewals and test-mode (sandbox) payments are not sent to Meta as conversions.
-  if (kind === 'initial' && livemode) {
+  // The outreach signup page (/start) is not ad traffic, so its orders never train the Meta ads.
+  const outreach = String(customer.landing_url || '').includes('/start');
+  if (kind === 'initial' && livemode && !outreach) {
     const base = { customer, value: amountCents / 100, contentName: offer.name, contentIds: [product], sourceUrl, orderId: id };
     tasks.push(sendCapi({ ...base, eventName: 'Purchase', eventId: id, extra: { num_items: 1 } }));
     if (product === 'bcommerce') tasks.push(sendCapi({ ...base, eventName: 'Subscribe', eventId: `sub-${id}` }));

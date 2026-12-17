@@ -45,6 +45,8 @@
         phone: document.getElementById('f-phone').value.trim() } });
     }
   });
+  // A direct link to checkout (e.g. /shopify#checkout, for emails and DMs) opens it straight away.
+  if (location.hash === '#checkout') setTimeout(function () { openCheckout(); }, 250);
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-open-checkout]')) openCheckout(e);
     else if (e.target.closest('[data-close-checkout]')) closeCheckout();

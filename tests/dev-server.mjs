@@ -16,6 +16,13 @@ createServer(async (req, res) => {
       if (pi) { pi.status = 'succeeded'; pi.amount_received = pi.amount; pi.payment_method = url.searchParams.get('pm') || 'pm_card'; }
       res.writeHead(pi ? 200 : 404, { 'content-type': 'application/json' }); return res.end(JSON.stringify(pi || {}));
     }
+    if (mock && url.pathname === '/__mock/confirm-setup') {
+      const si = mock.stripeState.sis[url.searchParams.get('si')];
+      if (si) { si.status = 'succeeded'; si.payment_method = url.searchParams.get('pm') || 'pm_card'; }
+      res.writeHead(si ? 200 : 404, { 'content-type': 'application/json' }); return res.end(JSON.stringify(si || {}));
+    }
+    if (url.pathname === '/__mock/state' && mock) { res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ orders: mock.db.orders, ghl: mock.calls.ghl.map((g) => [g.event, g.product, g.offer_variant, g.funnel_source]), capi: mock.calls.capi.length })); }
     if (url.pathname.startsWith('/api/')) {
       const mod = await import(join(root, url.pathname + '.js'));
       const fn = mod[req.method]; if (!fn) { res.writeHead(405); return res.end(); }

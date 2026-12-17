@@ -12,7 +12,8 @@ import { notifyGhl } from './_lib/ghl.js';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you',
-  'shopify', 'shopify-bcommerce', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome']);
+  'shopify', 'shopify-bcommerce', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome',
+  'start', 'start-welcome']);
 // Which offer each page sells, for Meta's ViewContent: [offer key, price in cents, name].
 const PAGE_OFFER = {
   blueprint: ['blueprint', OFFERS.blueprint.cents, OFFERS.blueprint.name],
@@ -53,12 +54,13 @@ export const POST = handler(async (request) => {
   // "your Blueprint is waiting" email if no purchase follows. Paying sends 'checkout_started', then 'purchase'.
   const leadEmail = b.name === 'email_typed' && b.lead && typeof b.lead === 'object' ? str(b.lead.email, 200)?.toLowerCase() : null;
   if (leadEmail && EMAIL.test(leadEmail)) tasks.push(notifyGhl('checkout_email', { email: leadEmail, name: str(b.lead.name, 120),
-    phone: str(b.lead.phone, 40), session, product: 'blueprint', product_name: PAGE_OFFER[b.step]?.[2] || OFFERS.blueprint.name,
-    offer_variant: b.step === 'shopify' ? 'shopify' : undefined,
+    phone: str(b.lead.phone, 40), session, product: b.step === 'start' ? 'bcommerce' : 'blueprint',
+    product_name: b.step === 'start' ? OFFERS.bcommerce.name : PAGE_OFFER[b.step]?.[2] || OFFERS.blueprint.name,
+    offer_variant: b.step === 'shopify' ? 'shopify' : b.step === 'start' ? 'outreach' : undefined,
     checkout_url: 'https://slo.bcommerce360.com/' + b.step, ...attr }));
 
   const pageId = str(b.pageId, 64);
-  if (b.name === 'page_view' && pageId) {
+  if (b.name === 'page_view' && pageId && !b.step.startsWith('start')) {   // /start is outreach, not ad traffic
     let customer = { session_id: session, ...geoFromRequest(request) };
     try {
       if (b.token) { const { customerId } = verifyToken(b.token); customer = { ...customer, ...(await ensureCustomer(customerId)), session_id: session }; }
