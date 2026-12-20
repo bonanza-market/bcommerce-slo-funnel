@@ -1,5 +1,7 @@
-// Step 1: the Growth Blueprint ($47 on /blueprint and on /bonanza). Creates the customer and a PaymentIntent that saves the card
-// for the one-click upsells that follow.
+// Step 1: the Growth Blueprint ($47 on /blueprint and on /bonanza, $97 on /shopify). Creates the customer and a PaymentIntent
+// that saves the card for the one-click upsells that follow.
+// mode 'signup' (/start, the team's outreach page): no Blueprint. It saves the card with a SetupIntent; the browser then starts
+// the $1 bCommerce subscription through /api/upsell. Kept out of Meta (no CAPI) because it is not ad traffic.
 import { json, handler, readJson, str, attribution, clientIp, HttpError } from './_lib/util.js';
 import { stripe } from './_lib/stripe.js';
 import { insert } from './_lib/db.js';
@@ -25,17 +27,29 @@ export const POST = handler(async (request) => {
   const cents = BLUEPRINT_VARIANTS[variant].cents;
   const offer = { name: blueprintName(variant) };
 
+  const signup = b.mode === 'signup';
   const customer = await stripe('POST', '/customers', {
     email, name, phone: phone || undefined,
-    metadata: { funnel: 'bcommerce-slo', session, utm_campaign: attr.utm_campaign || undefined, utm_content: attr.utm_content || undefined },
+    metadata: { funnel: signup ? 'outreach' : 'bcommerce-slo', session, utm_campaign: attr.utm_campaign || undefined, utm_content: attr.utm_content || undefined },
   }, { idempotencyKey: `cus-${session}-${email}` });
 
   const row = {
     id: customer.id, email, name, phone, session_id: session, ...attr,
-    fbc: str(b.fbc, 300), fbp: str(b.fbp, 300), client_ip: ip, user_agent: ua, landing_url: str(b.landingUrl, 1000),
+    fbc: str(b.fbc, 300), fbp: str(b.fbp, 300), client_ip: ip, user_agent: ua,
+    landing_url: signup ? (str(b.sourceUrl, 1000) || 'https://slo.bcommerce360.com/start') : str(b.landingUrl, 1000),
     ...geoFromRequest(request),
   };
   await insert('customers', [row], { upsert: true });
+
+  if (signup) {
+    const si = await stripe('POST', '/setup_intents', {
+      customer: customer.id, usage: 'off_session', payment_method_types: ['card'],
+      metadata: { product: 'bcommerce_signup', session, funnel: 'outreach' },
+    }, { idempotencyKey: `si-signup-${session}-${customer.id}` });
+    await notifyGhl('checkout_started', { email, name, phone, stripe_customer_id: customer.id, product: 'bcommerce',
+      product_name: 'bCommerce Platform', offer_variant: 'outreach', amount: 1, ...attr });
+    return json({ clientSecret: si.client_secret, setupIntentId: si.id });
+  }
 
   const pi = await stripe('POST', '/payment_intents', {
     amount: cents, currency: 'usd', customer: customer.id,

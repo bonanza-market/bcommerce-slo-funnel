@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Welcome to bCommerce | bCommerce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/funnel.css">
+</head>
+<body data-step="start-welcome" data-funnel="outreach" data-no-pixel="true">
+
+<div class="brand"><div class="wrap"><img src="/assets/logo.png" alt="bCommerce360" width="800" height="158"></div></div>
+
+<header class="hero" style="padding-bottom:64px">
+  <div class="wrap center">
+    <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true" style="margin:0 auto 14px;display:block"><circle cx="12" cy="12" r="11" fill="#84E3A8"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#0E0E0E" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>Welcome to bCommerce. <em>Here's What Happens Next.</em></h1>
+    <p class="sub">Your account is confirmed: <b>$1 a month for your first 12 months</b>. Your receipt is on its way to your inbox.</p>
+  </div>
+</header>
+
+<section class="sec soft">
+  <div class="wrap">
+    <h2 class="h2">Your Next <em>3 Steps</em></h2>
+    <div class="cards3">
+      <div class="card3"><span class="num">1</span><h3>Watch for your login email</h3><p>Our team sends your bCommerce login and a short getting-started checklist within 1 business day.</p><p><b>It goes to the email you used here.</b> Nothing after a day? Check spam and promotions.</p></div>
+      <div class="card3"><span class="num">2</span><h3>Book your onboarding call</h3><p>A short call with our team to set up your store, payments and the channels you want to sell on.</p>
+        <div class="book" id="book-live" hidden><a class="cta" id="book-link" href="#" target="_blank" rel="noopener"><span class="lbl">Book My Onboarding Call</span></a></div>
+        <p id="book-email"><b>We'll email you a link to book it.</b></p>
+      </div>
+      <div class="card3"><span class="num">3</span><h3>Bring your products over</h3><p>Have your product list, supplier details and any marketplace accounts you already use ready, so setup goes fast.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="read center">
+    <h2 class="h2">Questions?</h2>
+    <p class="lead">Email <a href="mailto:quincy@bonanza.com">quincy@bonanza.com</a>. Include the email address on your receipt so we can find your account quickly. Never send passwords or login details by email.</p>
+    <p class="fine" style="margin-top:18px">$1/month for your first 12 months, then <span data-renewal>$39.99</span>/month unless you cancel. Cancel anytime.</p>
+  </div>
+</section>
+
+<footer class="foot"><img src="/assets/logo-white.png" alt="bCommerce360" width="800" height="158" class="foot-logo"><br>Sell everywhere. Operate from one place.</footer>
+
+<script src="/assets/funnel.js"></script>
+<script>
+(function () {
+  if (!window.Funnel) return;
+  var F = window.Funnel;
+  F.config.then(function (cfg) {
+    if (cfg.renewalCents) document.querySelectorAll('[data-renewal]').forEach(function (el) { el.textContent = '$' + (cfg.renewalCents / 100).toFixed(2); });
+    if (!cfg.onboardingUrl) return;
+    var c = F.state().contact || {}, u; try { u = new URL(cfg.onboardingUrl); } catch (e) { return; }
+    if (c.email) u.searchParams.set('email', c.email);
+    if (c.name) { var parts = String(c.name).trim().split(/\s+/); u.searchParams.set('first_name', parts[0]); if (parts.length > 1) u.searchParams.set('last_name', parts.slice(1).join(' ')); }
+    if (c.phone) u.searchParams.set('phone', c.phone);
+    var a = document.getElementById('book-link'); a.href = u.toString();
+    a.addEventListener('click', function () { F.track('cta_click', { cta: 'book_onboarding' }); });
+    document.getElementById('book-live').hidden = false; document.getElementById('book-email').hidden = true;
+  });
+})();
+</script>
+</body>
+</html>

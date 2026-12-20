@@ -25,7 +25,7 @@ function graphAnalysis(url) {
   }
   return undefined;
 }
-export const stripeState = { customers: {}, pis: {}, prices: [], subs: {}, schedules: {}, n: 0 };
+export const stripeState = { customers: {}, pis: {}, sis: {}, prices: [], subs: {}, schedules: {}, n: 0 };
 const id = (p) => `${p}_${++stripeState.n}`;
 const idem = new Map();
 
@@ -61,6 +61,13 @@ function stripe(method, path, form, key) {
       else if (pi.payment_method === 'pm_3ds') { pi.status = 'requires_action'; out = res(402, { error: { type: 'card_error', code: 'authentication_required', message: 'Auth required', payment_intent: pi } }); }
       else { pi.status = 'succeeded'; pi.amount_received = pi.amount; out = res(200, pi); }
     } else out = res(200, pi);
+  } else if (method === 'POST' && path === '/setup_intents') {
+    const si = { id: id('seti'), object: 'setup_intent', customer: p.customer, status: 'requires_payment_method', payment_method: null,
+      livemode: stripeState.livemode !== false,
+      metadata: Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v])) };
+    si.client_secret = `${si.id}_secret`; stripeState.sis[si.id] = si; out = res(200, si);
+  } else if (m(/^\/setup_intents\/(seti_\d+)$/)) {
+    out = res(200, stripeState.sis[m(/^\/setup_intents\/(seti_\d+)$/)[1]]);
   } else if (m(/^\/payment_intents\/(pi_\d+)$/)) {
     out = res(200, stripeState.pis[m(/^\/payment_intents\/(pi_\d+)$/)[1]]);
   } else if (method === 'GET' && path === '/prices') {

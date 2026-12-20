@@ -8,6 +8,17 @@ import { signToken } from './_lib/token.js';
 
 export const POST = handler(async (request) => {
   const b = await readJson(request);
+  // /start (outreach signup): the card was saved with a SetupIntent. Make it the default and hand back the token;
+  // the $1 subscription itself is started by /api/upsell, which records the order.
+  const siId = str(b.setupIntentId, 100);
+  if (siId) {
+    if (!siId.startsWith('seti_')) throw new HttpError(400, 'Missing payment');
+    const si = await stripe('GET', `/setup_intents/${siId}`);
+    if (si.metadata?.product !== 'bcommerce_signup') throw new HttpError(400, 'Unknown payment');
+    if (si.status !== 'succeeded' || !si.payment_method) throw new HttpError(402, 'Your card has not been confirmed yet.');
+    await stripe('POST', `/customers/${si.customer}`, { invoice_settings: { default_payment_method: si.payment_method } });
+    return json({ token: signToken({ customerId: si.customer, sessionId: si.metadata.session }) });
+  }
   const id = str(b.paymentIntentId, 100);
   if (!id || !id.startsWith('pi_')) throw new HttpError(400, 'Missing payment');
   const pi = await stripe('GET', `/payment_intents/${id}`);
