@@ -2224,3 +2224,13 @@ Cost per 1,000 views was $173 and cost per link click was $10.64. The link click
 - G1 Direct response 120257657357390583: S08, S14, S01, S04, S07, S15
 - G2 Proof + Meme 120257657365490583: S76, S75, S63, S62, S64, S77
 - G3 Video 120257657374680583: V1, V2, V3
+
+## Switched to Purchase optimisation (Dec 24)
+Meta does not allow changing the conversion event of an ad set that has run, so three new ad sets were created with the same
+audience, budget ($20/day each) and ads, optimised for **Purchase**. The three checkout-optimised ad sets (G1/G2/G3 IC) are paused.
+
+| Ad set | ID |
+|---|---|
+| G1 Direct response, Purchase | 120257783134950583 |
+| G2 Proof + Meme, Purchase | 120257783140320583 |
+| G3 Video, Purchase | 120257783178560583 |
