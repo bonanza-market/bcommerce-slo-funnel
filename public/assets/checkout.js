@@ -45,6 +45,12 @@
         phone: document.getElementById('f-phone').value.trim() } });
     }
   });
+  // Which fields people actually tap, once each, so we can see where they stop.
+  var seen = {};
+  function focused(f) { if (seen[f]) return; seen[f] = 1; F.track('field_focus', { field: f }); }
+  ['f-name', 'f-email', 'f-phone'].forEach(function (id) {
+    var el = document.getElementById(id); if (el) el.addEventListener('focus', function () { focused(id.slice(2)); });
+  });
   // A direct link to checkout (e.g. /shopify#checkout, for emails and DMs) opens it straight away.
   if (location.hash === '#checkout') setTimeout(function () { openCheckout(); }, 250);
   document.addEventListener('click', function (e) {
@@ -202,8 +208,14 @@
           fontFamily: 'Montserrat, system-ui, sans-serif', borderRadius: '10px', fontSizeBase: '16px' } }
       });
       // Wallets get their own one-tap buttons above the form, so the card form shows only the card fields.
-      var pe = elements.create('payment', { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' },
+      // Card fields only: no Link sign-up box (it asked for email and phone a second time), no "Bank" tab,
+      // and no Stripe "future payments" wording under a one-time price (our own line below the button says why the card is saved).
+      var pe = elements.create('payment', { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
+        terms: { card: 'never' },
         fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } } });
+      pe.on('ready', function () { F.track('card_ready'); });
+      pe.on('focus', function () { focused('card'); });
+      pe.on('loaderror', function (ev) { F.track('payment_error', { message: 'card form failed to load: ' + String((ev && ev.error && ev.error.message) || '').slice(0, 150) }); });
       document.getElementById('payment-element').innerHTML = '';
       pe.mount('#payment-element');
       try { mountWallets(); } catch (e) { F.track('wallet_error', { message: String(e.message).slice(0, 200) }); }  // card form still works

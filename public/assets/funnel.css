@@ -510,3 +510,14 @@ body{background:#FBFCFB;letter-spacing:-.005em}
 .book{margin-top:18px;display:flex;flex-direction:column;gap:10px;align-items:center}
 .book .cta{max-width:420px}
 .price b{white-space:nowrap}
+
+/* Short checkout: add-ons are one line each (title + price + fine print), so the pay button sits right under the card. */
+.co .bumps{gap:8px;margin:2px 0 12px}
+.co .bump{padding:10px 12px;border-width:1.5px}
+.co .bump-text{display:none}
+.co .bump-body{gap:2px}
+.co .bump-top b{font-size:14px}
+.co .bump-price{font-size:15px}
+.co .bump-fine{font-size:12px}
+.co .bump-note{display:none}
+.co .saved-card{margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--muted);text-align:center}
