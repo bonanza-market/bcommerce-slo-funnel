@@ -39,11 +39,13 @@ export const GET = handler(async (request) => {
   if (src !== 'all' && !SOURCES.includes(src)) throw new HttpError(400, 'Unknown traffic source');
   const source = src === 'all' ? null : src;
   const range = { p_from: zonedMidnight(since).toISOString(), p_to: zonedMidnight(addDays(until, 1)).toISOString(), p_live: liveMode(), p_source: source };
-  const [funnel, meta, cc] = await Promise.all([
+  const [funnel, meta, cc, start] = await Promise.all([
     rpc('funnel_metrics', range),
     metaInsights(since, until),
     rpc('command_center', range).catch((e) => ({ error: e.message })),
+    // $1 front end (/start) tab: ad traffic vs team outreach, by campaign / ad set / ad.
+    rpc('start_metrics', { p_from: range.p_from, p_to: range.p_to, p_live: range.p_live }).catch((e) => ({ error: e.message })),
   ]);
   if (!funnel.people) funnel.people = await rpc('funnel_people', { p_from: range.p_from, p_to: range.p_to, p_limit: 500, p_live: range.p_live, p_source: source });
-  return json({ since, until, source: src, timezone: TZ, funnel, meta, cc, renewalCents: renewalCents(), testMode: !liveMode() });
+  return json({ since, until, source: src, timezone: TZ, funnel, meta, cc, start, renewalCents: renewalCents(), testMode: !liveMode() });
 });
