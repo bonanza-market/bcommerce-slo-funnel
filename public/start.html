@@ -15,7 +15,7 @@
 <style>wistia-player[media-id='luy5s56ztl']:not(:defined){background:center / contain no-repeat url('https://fast.wistia.com/embed/medias/luy5s56ztl/swatch');display:block;filter:blur(5px);padding-top:56.25%}
 wistia-player[media-id='hnmiefsj6m']:not(:defined){background:center / contain no-repeat url('https://fast.wistia.com/embed/medias/hnmiefsj6m/swatch');display:block;filter:blur(5px);padding-top:56.25%}</style>
 </head>
-<body data-step="start" data-funnel="outreach" data-no-pixel="true">
+<body data-step="start" data-funnel="outreach">
 
 <div class="brand"><div class="wrap"><img src="/assets/logo.png" alt="bCommerce360" width="800" height="158"></div></div>
 
@@ -43,11 +43,19 @@ wistia-player[media-id='hnmiefsj6m']:not(:defined){background:center / contain n
           <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
           <div class="field"><label for="f-phone">Phone <span style="font-weight:500;color:var(--muted)">(optional)</span></label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
           <div class="field"><label>Card</label><div id="payment-element"><p class="loading-note">Loading secure payment form…</p></div></div>
+          <label class="bump" for="bump-blueprint" style="margin:2px 0 12px">
+            <input type="checkbox" id="bump-blueprint" data-bump="blueprint">
+            <span class="bump-body">
+              <span class="bump-top"><b>Yes! Add my Personalized Growth Blueprint</b><span class="bump-price">$47</span></span>
+              <span class="bump-text">Answer a few questions about your business and get your score, your #1 profit leak and a 90-day plan of what to fix first, so you know exactly how to use bCommerce from day one.</span>
+              <span class="bump-fine">One-time payment. 30-day money-back guarantee.</span>
+            </span>
+          </label>
           <div data-buy>
             <button type="submit" class="cta" id="pay"><span class="lbl">Start bCommerce for $1</span></button>
             <p class="status" role="status" hidden></p>
           </div>
-          <p class="fine">You pay $1 today, then $1 each month for 12 months. From month 13 it renews at <span data-renewal>$39.99</span>/month unless you cancel. Cancel anytime. Payments are encrypted and processed by Stripe.</p>
+          <p class="fine">You pay $1 today (plus $47 if you add the Blueprint), then $1 each month for 12 months. From month 13 it renews at <span data-renewal>$39.99</span>/month unless you cancel. Cancel anytime. Payments are encrypted and processed by Stripe.</p>
         </form>
       </aside>
     </div>

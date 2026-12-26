@@ -447,3 +447,25 @@ test('outreach signup (/start): card saved with a SetupIntent, then the $1 subsc
   const bad = await call(complete, { setupIntentId: 'pi_1' });
   assert.equal(bad.status, 400);
 });
+
+test('/start from an ad: $1 signup and the $47 Blueprint bump are sent to Meta; rep links are not', async () => {
+  const c = await call(checkout, { mode: 'signup', session: 'ad1', name: 'Ada Lovelace', email: 'ada@example.com',
+    sourceUrl: 'https://slo.bcommerce360.com/start?utm_source=facebook&utm_campaign=start', attribution: { utm_source: 'facebook', utm_campaign: 'start' } });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  assert.ok(calls.ghl.some((g) => g.event === 'checkout_started' && g.offer_variant === 'start'));
+  const si = stripeState.sis[c.body.setupIntentId]; si.status = 'succeeded'; si.payment_method = 'pm_card';
+  const done = await call(complete, { setupIntentId: si.id });
+  calls.capi.splice(0);
+  const sub = await call(upsell, { token: done.body.token, offer: 'bcommerce', nonce: 'n1' });
+  assert.equal(sub.status, 200, JSON.stringify(sub.body));
+  assert.deepEqual(calls.capi.map((e) => e.data[0].event_name), ['Purchase', 'Subscribe']);
+  const bp = await call(upsell, { token: done.body.token, offer: 'blueprint', nonce: 'n2' });
+  assert.equal(bp.status, 200, JSON.stringify(bp.body));
+  const order = db.orders.find((o) => o.product === 'blueprint');
+  assert.equal(order.amount_cents, 4700);
+  assert.equal(calls.capi.at(-1).data[0].event_name, 'Purchase');
+  assert.equal(calls.capi.at(-1).data[0].custom_data.value, 47);
+  assert.ok(calls.ghl.some((g) => g.event === 'purchase' && g.product === 'blueprint' && g.funnel_source === 'start'));
+  const again = await call(upsell, { token: done.body.token, offer: 'blueprint', nonce: 'n3' });
+  assert.equal(again.body.already, true, 'the bump is never charged twice');
+});

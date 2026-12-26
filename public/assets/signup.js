@@ -1,9 +1,11 @@
-/* /start: the team's outreach page. $1/month bCommerce signup, separate from the ad funnels.
+/* /start: the $1/month bCommerce front end, from ads or from the team's outreach links (?utm_source=outreach).
+   Optional order bump: the $47 Personalized Growth Blueprint, charged to the same card right after the $1 signup.
+   Then Setup ($297) and Design ($199) as one-click upsells (funnel.js nextPage).
    1. /api/checkout (mode 'signup') creates the customer and a SetupIntent.
    2. Stripe.js confirms the card (and 3-D Secure if the bank asks).
    3. /api/checkout-complete makes it the default card and hands back the funnel token.
    4. /api/upsell starts the $1 subscription (12 months, then the renewal price) on that card.
-   No Meta Pixel or CAPI here: this traffic is not from ads. */
+   Meta Pixel/CAPI run for ad traffic only; outreach-link visitors are kept out of Meta. */
 (function () {
   if (!window.Funnel) return;
   var F = window.Funnel, form = document.getElementById('signup'), btn = document.getElementById('pay');
@@ -28,7 +30,7 @@
         appearance: { theme: 'stripe', variables: { colorPrimary: '#167A45', colorText: '#0E0E0E', colorDanger: '#8A1C1C',
           fontFamily: 'Montserrat, system-ui, sans-serif', borderRadius: '10px', fontSizeBase: '16px' } }
       });
-      var pe = elements.create('payment', { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' },
+      var pe = elements.create('payment', { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
         fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } } });
       document.getElementById('payment-element').innerHTML = '';
       pe.mount('#payment-element');
@@ -39,7 +41,18 @@
   ['focusin', 'pointerdown'].forEach(function (ev) { form.addEventListener(ev, mountStripe, { once: true }); });
   setTimeout(mountStripe, 1500);
 
-  function startTrack() { if (!started) { started = true; F.track('checkout_start'); } }
+  var IC_ID = 'ic-' + F.session;
+  function startTrack() {
+    if (started) return; started = true; F.track('checkout_start');
+    F.pixel('track', 'InitiateCheckout', { value: 1, currency: 'USD', content_name: 'bCommerce Platform', content_ids: ['bcommerce'], content_type: 'product', num_items: 1 }, { eventID: IC_ID });
+  }
+  // Order bump: the button shows the total today.
+  var bump = document.getElementById('bump-blueprint'), payLbl = btn.querySelector('.lbl'), PAY_TEXT = payLbl.textContent;
+  if (bump) bump.addEventListener('change', function () {
+    F.track(bump.checked ? 'bump_on' : 'bump_off', { offer: 'blueprint' });
+    payLbl.textContent = bump.checked ? 'Start for $1 + Blueprint $47' : PAY_TEXT;
+    try { sessionStorage.setItem('bf_bump', bump.checked ? '1' : ''); } catch (e) {}
+  });
   form.addEventListener('focusin', startTrack, { once: true });
 
   // Typed a valid email: lets GHL follow up if they do not finish.
@@ -59,8 +72,16 @@
       F.setState({ token: r.token, contact: F.state().contact, purchases: {}, declined: {}, funnel: 'outreach' });
       return F.charge('bcommerce', 'bCommerce Platform');
     }).then(function () {
-      F.showStatus(statusEl, 'good', 'You\u2019re in! Taking you to your next steps…');
-      setTimeout(function () { location.href = '/start-welcome'; }, 400);
+      var want = bump && bump.checked;
+      try { want = want || sessionStorage.getItem('bf_bump') === '1'; } catch (e) {}
+      if (!want) return true;
+      F.showStatus(statusEl, 'info', 'bCommerce is active. Adding your Growth Blueprint…');
+      return F.charge('blueprint', 'Personalized Growth Blueprint').then(function () { F.track('bump_purchase', { offer: 'blueprint' }); return true; })
+        .catch(function (e) { F.track('upsell_error', { offer: 'blueprint', bump: true, message: String(e.message).slice(0, 200) }); return false; });
+    }).then(function (ok) {
+      F.showStatus(statusEl, ok ? 'good' : 'info', ok ? 'You\u2019re in! Taking you to your next step…'
+        : 'You\u2019re in! We could not add the Blueprint to this card; email us and we will add it for you.');
+      setTimeout(function () { location.href = F.nextPage(); }, ok ? 400 : 2200);
     });
   }
 
@@ -90,7 +111,7 @@
     }).then(function (r) {
       if (r && r.error) throw new Error(r.error.message);
       return F.post('/api/checkout', { mode: 'signup', session: F.session, name: name, email: email, phone: phone,
-        attribution: F.attribution, sourceUrl: location.href, fbp: null, fbc: null });
+        attribution: F.attribution, sourceUrl: location.href, fbp: F.cookie('_fbp'), fbc: F.fbc() });
     }).then(function (r) {
       return stripe.confirmSetup({ elements: elements, clientSecret: r.clientSecret, redirect: 'if_required',
         confirmParams: { return_url: location.origin + '/start',

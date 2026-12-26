@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/assets/funnel.css">
 </head>
-<body data-step="start-welcome" data-funnel="outreach" data-no-pixel="true">
+<body data-step="start-welcome" data-funnel="outreach">
 
 <div class="brand"><div class="wrap"><img src="/assets/logo.png" alt="bCommerce360" width="800" height="158"></div></div>
 
@@ -19,6 +19,7 @@
     <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true" style="margin:0 auto 14px;display:block"><circle cx="12" cy="12" r="11" fill="#84E3A8"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#0E0E0E" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <h1>Welcome to bCommerce. <em>Here's What Happens Next.</em></h1>
     <p class="sub">Your account is confirmed: <b>$1 a month for your first 12 months</b>. Your receipt is on its way to your inbox.</p>
+    <p class="sub" id="bp-note" hidden style="margin-top:8px">You added the <b>Personalized Growth Blueprint</b>: watch your inbox for the short questionnaire that builds it.</p>
   </div>
 </header>
 
@@ -51,6 +52,8 @@
 (function () {
   if (!window.Funnel) return;
   var F = window.Funnel;
+  var bought = F.state().purchases || {};
+  if (bought.blueprint) document.getElementById('bp-note').hidden = false;
   F.config.then(function (cfg) {
     if (cfg.renewalCents) document.querySelectorAll('[data-renewal]').forEach(function (el) { el.textContent = '$' + (cfg.renewalCents / 100).toFixed(2); });
     if (!cfg.onboardingUrl) return;

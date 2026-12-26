@@ -43,12 +43,14 @@
     setup: ['bCommerce Professional Setup', 297, 'setup'], design: ['bCommerce Custom Design', 199, 'design'],
     shopify: ['Growth Plan + Expert Review', 97, 'blueprint'], 'shopify-bcommerce': ['bCommerce Platform', 1, 'bcommerce'], 'shopify-setup': ['bCommerce Professional Setup', 297, 'setup'],
     'shopify-setup-plan': ['bCommerce Professional Setup (3 payments)', 99, 'setup_plan'],
-    'shopify-design': ['Premium Store Design', 197, 'premium_design'], 'shopify-refresh': ['Store Design Refresh', 97, 'refresh'] };
+    'shopify-design': ['Premium Store Design', 197, 'premium_design'], 'shopify-refresh': ['Store Design Refresh', 97, 'refresh'],
+    start: ['bCommerce Platform', 1, 'bcommerce'], 'start-setup': ['bCommerce Professional Setup', 297, 'setup'], 'start-design': ['bCommerce Custom Design', 199, 'design'] };
   // Which funnel this visitor is in: the page says so, or the checkout they paid at remembered it.
   var FUNNEL = document.body.dataset.funnel || state.funnel || 'blueprint';
   configP.then(function (cfg) {
     TEST_MODE = !!cfg.testMode;
-    if (!cfg.pixelId || document.body.dataset.noPixel === 'true') return;   // outreach pages are kept out of Meta
+    // Team outreach links (?utm_source=outreach) are kept out of Meta; /start from an ad is tracked like any ad funnel.
+    if (!cfg.pixelId || document.body.dataset.noPixel === 'true' || (FUNNEL === 'outreach' && attr.utm_source === 'outreach')) return;
     /* eslint-disable */
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     /* eslint-enable */
@@ -145,6 +147,11 @@
       if (!hasDesign && !d.premium_design) return '/shopify-design';
       if (!hasDesign && !d.refresh) return '/shopify-refresh';
       return '/shopify-welcome';
+    }
+    if (FUNNEL === 'outreach') {          // /start: $1 front end (+ $47 Blueprint bump), then Setup, then Design
+      if (!p.setup && !d.setup) return '/start-setup';
+      if (!p.design && !d.design) return '/start-design';
+      return '/start-welcome';
     }
     if (!p.bcommerce && !d.bcommerce) return '/bcommerce';
     if (p.bcommerce && !p.setup && !d.setup) return '/setup';
@@ -273,7 +280,7 @@
 
   // Upsell pages need the order from step 1; ?preview=1 lets you look at them without buying.
   var preview = q.get('preview') === '1';
-  if (document.body.dataset.needsOrder === 'true' && !state.token && !preview) { location.replace(FUNNEL === 'shopify' ? '/shopify' : '/blueprint'); return; }
+  if (document.body.dataset.needsOrder === 'true' && !state.token && !preview) { location.replace(FUNNEL === 'shopify' ? '/shopify' : FUNNEL === 'outreach' ? '/start' : '/blueprint'); return; }
   // Already bought this offer (e.g. as an order bump at checkout): skip straight past it.
   var OFFER_KEY = OFFER_INFO[STEP] && OFFER_INFO[STEP][2];
   if (OFFER_KEY && OFFER_KEY !== 'blueprint' && (state.purchases || {})[OFFER_KEY] && !preview) { location.replace(nextPage()); return; }

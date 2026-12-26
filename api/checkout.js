@@ -47,7 +47,7 @@ export const POST = handler(async (request) => {
       metadata: { product: 'bcommerce_signup', session, funnel: 'outreach' },
     }, { idempotencyKey: `si-signup-${session}-${customer.id}` });
     await notifyGhl('checkout_started', { email, name, phone, stripe_customer_id: customer.id, product: 'bcommerce',
-      product_name: 'bCommerce Platform', offer_variant: 'outreach', amount: 1, ...attr });
+      product_name: 'bCommerce Platform', offer_variant: attr.utm_source === 'outreach' ? 'outreach' : 'start', amount: 1, ...attr });
     return json({ clientSecret: si.client_secret, setupIntentId: si.id });
   }
 

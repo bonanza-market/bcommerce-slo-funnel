@@ -14,8 +14,8 @@ export const OFFERS = {
   refresh:        { key: 'refresh',        name: 'Store Design Refresh', cents: 9700 },
 };
 
-// Offers sold as one-click card charges, and offers sold as monthly subscriptions.
-export const ONE_TIME = ['setup', 'design', 'mapping', 'teardown', 'premium_design', 'refresh'];
+// Offers sold as one-click card charges (blueprint: the $47 order bump on /start, charged after the $1 signup), and offers sold as monthly subscriptions.
+export const ONE_TIME = ['blueprint', 'setup', 'design', 'mapping', 'teardown', 'premium_design', 'refresh'];
 export const MONTHLY = ['bcommerce', 'setup_plan'];
 
 // Shown after the account prefix on card statements, e.g. "BINTL* BCOMMERCE360" (max 22 chars total).

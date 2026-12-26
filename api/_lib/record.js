@@ -20,6 +20,10 @@ const pick = (c) => ({
   utm_content: c.utm_content, utm_term: c.utm_term,
 });
 
+// /start is the $1 front end. Ads send people there, and so do the team's outreach links (utm_source=outreach).
+export const startFunnel = (c) => String(c.landing_url || '').includes('/start');
+export const repTraffic = (c) => startFunnel(c) && (c.utm_source === 'outreach' || /[?&]utm_source=outreach\b/.test(String(c.landing_url || '')));
+
 export async function recordOrder({ id, customerId, product, kind = 'initial', amountCents, subscriptionId, livemode, sourceUrl, variant }) {
   const customer = await ensureCustomer(customerId);
   const inserted = await insert('orders', [{
@@ -33,11 +37,11 @@ export async function recordOrder({ id, customerId, product, kind = 'initial', a
     ...pick(customer), product, product_name: offer.name, amount: amountCents / 100, currency: 'usd',
     order_id: id, subscription_id: subscriptionId || null, livemode: !!livemode,
     ...(product === 'blueprint' ? { offer_variant: variant || 'standard' } : {}),
-    ...(String(customer.landing_url || '').includes('/start') ? { funnel_source: 'outreach' } : {}),
+    ...(startFunnel(customer) ? { funnel_source: repTraffic(customer) ? 'outreach' : 'start' } : {}),
   })];
   // Renewals and test-mode (sandbox) payments are not sent to Meta as conversions.
-  // The outreach signup page (/start) is not ad traffic, so its orders never train the Meta ads.
-  const outreach = String(customer.landing_url || '').includes('/start');
+  // Team outreach links (/start?utm_source=outreach) are not ad traffic, so those orders never train the Meta ads.
+  const outreach = repTraffic(customer);
   if (kind === 'initial' && livemode && !outreach) {
     const base = { customer, value: amountCents / 100, contentName: offer.name, contentIds: [product], sourceUrl, orderId: id };
     tasks.push(sendCapi({ ...base, eventName: 'Purchase', eventId: id, extra: { num_items: 1 } }));

@@ -13,7 +13,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const STEPS = new Set(['blueprint', 'bcommerce', 'setup', 'design', 'thank-you',
   'shopify', 'shopify-bcommerce', 'shopify-setup', 'shopify-setup-plan', 'shopify-design', 'shopify-refresh', 'shopify-welcome',
-  'start', 'start-welcome']);
+  'start', 'start-welcome', 'start-setup', 'start-design']);
 // Which offer each page sells, for Meta's ViewContent: [offer key, price in cents, name].
 const PAGE_OFFER = {
   blueprint: ['blueprint', OFFERS.blueprint.cents, OFFERS.blueprint.name],
@@ -24,6 +24,9 @@ const PAGE_OFFER = {
   'shopify-setup-plan': ['setup_plan', OFFERS.setup_plan.cents, OFFERS.setup_plan.name],
   'shopify-design': ['premium_design', OFFERS.premium_design.cents, OFFERS.premium_design.name],
   'shopify-refresh': ['refresh', OFFERS.refresh.cents, OFFERS.refresh.name],
+  start: ['bcommerce', OFFERS.bcommerce.cents, OFFERS.bcommerce.name],
+  'start-setup': ['setup', OFFERS.setup.cents, OFFERS.setup.name],
+  'start-design': ['design', OFFERS.design.cents, OFFERS.design.name],
 };
 const NAMES = new Set(['page_view', 'checkout_start', 'video_play', 'decline', 'cta_click', 'payment_error', 'upsell_error',
   'video_sound', 'video_25', 'video_50', 'video_75', 'video_95', 'scroll',
@@ -45,6 +48,7 @@ export const POST = handler(async (request) => {
     return json({ ok: true, ignored: 'meta-network' });
   }
   const attr = attribution(b.attribution);
+  const rep = attr.utm_source === 'outreach';   // a team member's outreach link, kept out of Meta
   const tasks = [insert('events', [{
     session_id: session, step: b.step, name: b.name, ...attr,
     meta: { ...(b.meta && typeof b.meta === 'object' && !Array.isArray(b.meta) ? JSON.parse(JSON.stringify(b.meta).slice(0, 2000) || '{}') : {}), device: device(ua) },
@@ -56,11 +60,11 @@ export const POST = handler(async (request) => {
   if (leadEmail && EMAIL.test(leadEmail)) tasks.push(notifyGhl('checkout_email', { email: leadEmail, name: str(b.lead.name, 120),
     phone: str(b.lead.phone, 40), session, product: b.step === 'start' ? 'bcommerce' : 'blueprint',
     product_name: b.step === 'start' ? OFFERS.bcommerce.name : PAGE_OFFER[b.step]?.[2] || OFFERS.blueprint.name,
-    offer_variant: b.step === 'shopify' ? 'shopify' : b.step === 'start' ? 'outreach' : undefined,
+    offer_variant: b.step === 'shopify' ? 'shopify' : b.step === 'start' ? (rep ? 'outreach' : 'start') : undefined,
     checkout_url: 'https://slo.bcommerce360.com/' + b.step, ...attr }));
 
   const pageId = str(b.pageId, 64);
-  if (b.name === 'page_view' && pageId && !b.step.startsWith('start')) {   // /start is outreach, not ad traffic
+  if (b.name === 'page_view' && pageId && !(b.step.startsWith('start') && rep)) {   // team outreach links are not ad traffic
     let customer = { session_id: session, ...geoFromRequest(request) };
     try {
       if (b.token) { const { customerId } = verifyToken(b.token); customer = { ...customer, ...(await ensureCustomer(customerId)), session_id: session }; }

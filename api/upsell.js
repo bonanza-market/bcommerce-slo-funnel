@@ -1,7 +1,7 @@
 // One-click upsells, charged to the card saved at checkout.
 //   offer=bcommerce  -> subscription ($1/mo x 12, then renewal)
 //   offer=setup_plan -> subscription ($99/mo x 3, then it ends)
-//   anything in ONE_TIME (setup $297, design $199, mapping, teardown, premium_design, refresh) -> one-time charge
+//   anything in ONE_TIME (blueprint $47 as the /start order bump, setup $297, design $199, mapping, teardown, premium_design, refresh) -> one-time charge
 // If the bank asks for 3-D Secure, the browser finishes it and calls back with `confirm`.
 import { json, handler, readJson, str, HttpError } from './_lib/util.js';
 import { stripe, StripeError } from './_lib/stripe.js';
