@@ -6,7 +6,7 @@ import { rpc } from './_lib/db.js';
 const liveMode = () => String(env('STRIPE_SECRET_KEY', { required: false }) || '').startsWith('sk_live_');
 
 // Pages whose live viewer count can be shown.
-const PAGES = new Set(['blueprint', 'bonanza', 'shopify']);
+const PAGES = new Set(['blueprint', 'bonanza', 'shopify', 'start']);
 
 export const GET = handler(async (request) => {
   const page = new URL(request.url).searchParams.get('page');

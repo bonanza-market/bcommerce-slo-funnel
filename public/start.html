@@ -14,13 +14,42 @@
 <script src="https://fast.wistia.com/embed/luy5s56ztl.js" async type="module"></script>
 <style>wistia-player[media-id='luy5s56ztl']:not(:defined){background:center / contain no-repeat url('https://fast.wistia.com/embed/medias/luy5s56ztl/swatch');display:block;filter:blur(5px);padding-top:56.25%}
 wistia-player[media-id='hnmiefsj6m']:not(:defined){background:center / contain no-repeat url('https://fast.wistia.com/embed/medias/hnmiefsj6m/swatch');display:block;filter:blur(5px);padding-top:56.25%}</style>
+<style>
+/* New Year 2027 layer: CSS only, no images; motion off for people who ask for less motion. */
+.ny-bar{background:linear-gradient(90deg,#0E0E0E,#16382A,#0E0E0E);color:#fff;text-align:center;font:600 14.5px/1.35 var(--text);padding:10px 16px;position:relative;overflow:hidden}
+.ny-bar b{color:#84E3A8}
+.ny-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.12) 50%,transparent 70%);transform:translateX(-100%);animation:ny-shine 5s ease-in-out 1.2s infinite}
+@keyframes ny-shine{to{transform:translateX(100%)}}
+.hero{position:relative;overflow:hidden}
+.ny-sparks{position:absolute;inset:0;pointer-events:none}
+.ny-sparks i{position:absolute;width:4px;height:4px;border-radius:50%;background:#84E3A8;opacity:0;animation:ny-spark 6s ease-in-out infinite}
+.ny-sparks i:nth-child(1){left:8%;top:22%;animation-delay:.2s}.ny-sparks i:nth-child(2){left:18%;top:64%;animation-delay:1.6s;background:#FDE68A}
+.ny-sparks i:nth-child(3){left:84%;top:18%;animation-delay:.9s;background:#FDE68A}.ny-sparks i:nth-child(4){left:92%;top:58%;animation-delay:2.4s}
+.ny-sparks i:nth-child(5){left:50%;top:8%;animation-delay:3.1s}.ny-sparks i:nth-child(6){left:70%;top:76%;animation-delay:4s;background:#FDE68A}
+@keyframes ny-spark{0%,100%{opacity:0;transform:scale(.4)}40%{opacity:.9;transform:scale(1.4)}70%{opacity:0;transform:scale(.6) translateY(-14px)}}
+.ny-year{white-space:nowrap;display:flex;justify-content:center;align-items:center;gap:10px;margin:0 auto 16px;font:700 14px var(--text);letter-spacing:.08em;text-transform:uppercase;color:#AEB7B2}
+.ny-year s{color:#7C857F}.ny-year b{color:#0E0E0E;background:#84E3A8;padding:4px 10px;border-radius:999px;animation:ny-pop .7s cubic-bezier(.2,1.6,.4,1) .4s both}
+@keyframes ny-pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.ny-io{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:760px;margin:28px auto 0}
+.ny-io div{border-radius:16px;padding:20px 22px;background:#fff;border:1px solid var(--line)}
+.ny-io h3{margin:0 0 10px;font:800 15px var(--text);letter-spacing:.08em;text-transform:uppercase}
+.ny-io .out h3{color:#8A1C1C}.ny-io .in h3{color:#167A45}
+.ny-io p{margin:8px 0;font:600 16.5px var(--text)}
+.ny-io .out p{color:#6B7280;text-decoration:line-through;text-decoration-color:rgba(138,28,28,.5)}
+@media (max-width:560px){.ny-year{font-size:12px;gap:6px;letter-spacing:.04em}.ny-io{grid-template-columns:1fr 1fr;gap:10px}.ny-io div{padding:14px}.ny-io p{font-size:14.5px}}
+@media (prefers-reduced-motion:reduce){.ny-bar::after,.ny-sparks i,.ny-year b{animation:none}.ny-sparks{display:none}}
+</style>
 </head>
 <body data-step="start" data-funnel="outreach">
+
+<div class="ny-bar">🎆 <b>New year, simpler store.</b> Start 2027 with your whole online business in one place for $1/mo.</div>
 
 <div class="brand"><div class="wrap"><img src="/assets/logo.png" alt="bCommerce360" width="800" height="158"></div></div>
 
 <header class="hero">
+  <div class="ny-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="wrap">
+    <p class="ny-year" aria-label="2026 to 2027"><s>2026: app pile</s> → <b>2027: one system</b></p>
     <h1>Run Your Whole Online E-Commerce From One Place. <em>$1 a Month for Your First 12 Months.</em></h1>
     <p class="sub">Your store, payments, shipping, tracking and inventory in one system, instead of a stack of separate apps and bills. Sell on Amazon, Walmart and eBay from the same inventory. <b>$1 per month for 12 months</b>, then <span data-renewal>$39.99</span> per month. Cancel anytime.</p>
     <p class="hero-cta" style="text-align:center;margin:18px 0 26px"><a class="cta" href="#offer" style="display:inline-flex;max-width:360px"><span class="lbl">Start for $1 →</span></a></p>
@@ -62,6 +91,17 @@ wistia-player[media-id='hnmiefsj6m']:not(:defined){background:center / contain n
   </div>
 </header>
 
+<section class="sec">
+  <div class="wrap">
+    <h2 class="h2">Your 2027 <em>In / Out List</em></h2>
+    <div class="ny-io">
+      <div class="out"><h3>Out ❌</h3><p>A pile of store apps</p><p>A login for each one</p><p>Stock in different places</p><p>A bill for every tool</p></div>
+      <div class="in"><h3>In ✅</h3><p>One system</p><p>One login</p><p>One stock list</p><p>$1/mo to start</p></div>
+    </div>
+    <div class="closer"><a class="cta" href="#offer"><span class="lbl">Start 2027 for $1</span></a></div>
+  </div>
+</section>
+
 <section class="sec soft">
   <div class="wrap">
     <h2 class="h2">Everything You Can Start Bringing Together <em>the Moment You Activate</em></h2>
@@ -99,5 +139,6 @@ wistia-player[media-id='hnmiefsj6m']:not(:defined){background:center / contain n
 
 <script src="/assets/funnel.js"></script>
 <script src="/assets/signup.js"></script>
+<script src="/assets/proof.js" defer></script>
 </body>
 </html>
