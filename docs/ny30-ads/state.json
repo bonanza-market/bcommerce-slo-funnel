@@ -1,0 +1,169 @@
+{
+ "img": {
+  "01a-shopify-receipt": "ad1b802bae5fdd976cfd5e58a183df91",
+  "01b-shopify-versus": "a20f90560dd6b94ccbf3be56eb3d0211",
+  "01c-shopify-buttons": "f73ba92f25df7c7608958a0025ac7fb4",
+  "02a-etsy-slam": "7628b61de70803d095b794bad6121c14",
+  "02b-etsy-notes": "8ba1545d4137e784a256d0cfca0662ca",
+  "02c-etsy-notif": "b032c51dd3010d2183c3c1fbd3569d05",
+  "03a-amazon-map": "f771c6dc10368417d88b0c877c76ff95",
+  "03b-amazon-versus": "8ac68abee0a58a40cc12de6dfdf2a50f",
+  "03c-amazon-slam": "01d2bafbe6706ed6a80804f3b675589e",
+  "04a-ebay-buttons": "900e02ff7becc0cca6edda947556fea3",
+  "04b-ebay-notif": "52b95e3d3c44f3bd2f03275656944622",
+  "04c-ebay-receipt": "13373830e4ff5060006bb440fabf5b90",
+  "05a-wix-slam": "024dd2bb153bca6955d4724b40c9f908",
+  "05b-wix-versus": "45d8f161e5ac7bbd6a1a374cecefc616",
+  "05c-wix-notes": "573d1383f06e5398cb62fb0be5fd114c",
+  "06a-woo-alert": "38285d3e1a9027ed678354058c9e8d4b",
+  "06b-woo-receipt": "dff8401c7c47e3503e22fd8351ec6741",
+  "06c-woo-buttons": "2a9258e26eea8a7e7a188a7a9d85a994",
+  "07a-social-dm": "46db8201d67f94aa7835d2ef416c297f",
+  "07b-social-slam": "2753c65f788011c53c4b0a0629cb16c1",
+  "07c-social-notif": "9554a779d967e708a6445a0eabb22560",
+  "08a-dropship-versus": "cd287ff4f42b76e80daec5a6aa83b10e",
+  "08b-dropship-calc": "ec7e6b6b16a0869d35da1b447491c8a6",
+  "08c-dropship-buttons": "244a13667dc8a3642b4c416499e6527c",
+  "09a-starter-notes": "3486ffce4deb42dc98c508a0d9ab5f74",
+  "09b-starter-slam": "c250d8812df7a23a0e4926e30bcdc56a",
+  "09c-starter-calendar": "2ae2ae4a57cef4f8ad2e21597c48791b",
+  "10a-smallbiz-calc": "c79d5266a50044ae8acc8d058bb82005",
+  "10b-smallbiz-receipt": "5763896a51b51e0d6f55f22b0d773f93",
+  "10c-smallbiz-versus": "222c3132693ccf37309ceb3c9ec844bf"
+ },
+ "adsets": {
+  "shopify": "120257806800750583",
+  "etsy": "120257806804280583",
+  "amazon": "120257806807750583",
+  "ebay": "120257806810320583",
+  "wix": "120257806812500583",
+  "woo": "120257806817300583",
+  "social": "120257806822200583",
+  "dropship": "120257806825260583",
+  "starter": "120257806827450583",
+  "smallbiz": "120257806829720583"
+ },
+ "ads": {
+  "01a-shopify-receipt": {
+   "creative": "1122590934143834",
+   "ad": "120257806834130583"
+  },
+  "01b-shopify-versus": {
+   "creative": "1539429151389633",
+   "ad": "120257806839040583"
+  },
+  "01c-shopify-buttons": {
+   "creative": "3086861154991649",
+   "ad": "120257806840550583"
+  },
+  "02a-etsy-slam": {
+   "creative": "1407898774604318",
+   "ad": "120257806840930583"
+  },
+  "02b-etsy-notes": {
+   "creative": "1801300221172791",
+   "ad": "120257806841400583"
+  },
+  "02c-etsy-notif": {
+   "creative": "2211832433542373",
+   "ad": "120257806842360583"
+  },
+  "03a-amazon-map": {
+   "creative": "1982489156249165",
+   "ad": "120257806843310583"
+  },
+  "03b-amazon-versus": {
+   "creative": "2342441739665656",
+   "ad": "120257806843870583"
+  },
+  "03c-amazon-slam": {
+   "creative": "1733102471753715",
+   "ad": "120257806844220583"
+  },
+  "04a-ebay-buttons": {
+   "creative": "4599537726952698",
+   "ad": "120257806844490583"
+  },
+  "04b-ebay-notif": {
+   "creative": "1181847044593373",
+   "ad": "120257806844740583"
+  },
+  "04c-ebay-receipt": {
+   "creative": "1802382477536586",
+   "ad": "120257806845280583"
+  },
+  "05a-wix-slam": {
+   "creative": "4907603562794131",
+   "ad": "120257806845880583"
+  },
+  "05b-wix-versus": {
+   "creative": "1840731133858225",
+   "ad": "120257806846090583"
+  },
+  "05c-wix-notes": {
+   "creative": "1495252918699165",
+   "ad": "120257806846510583"
+  },
+  "06a-woo-alert": {
+   "creative": "1028909146958541",
+   "ad": "120257806846960583"
+  },
+  "06b-woo-receipt": {
+   "creative": "1153335704122931",
+   "ad": "120257806847170583"
+  },
+  "06c-woo-buttons": {
+   "creative": "1538143698381320",
+   "ad": "120257806847690583"
+  },
+  "07a-social-dm": {
+   "creative": "1861912678262656",
+   "ad": "120257806847910583"
+  },
+  "07b-social-slam": {
+   "creative": "2399935184096424",
+   "ad": "120257806848190583"
+  },
+  "07c-social-notif": {
+   "creative": "1084406248021028",
+   "ad": "120257806848830583"
+  },
+  "08a-dropship-versus": {
+   "creative": "2046584052685194",
+   "ad": "120257806849320583"
+  },
+  "08b-dropship-calc": {
+   "creative": "1184441147295253",
+   "ad": "120257806849740583"
+  },
+  "08c-dropship-buttons": {
+   "creative": "1117863247942682",
+   "ad": "120257806850230583"
+  },
+  "09a-starter-notes": {
+   "creative": "1475886411418442",
+   "ad": "120257806850570583"
+  },
+  "09b-starter-slam": {
+   "creative": "1513222904258291",
+   "ad": "120257806851310583"
+  },
+  "09c-starter-calendar": {
+   "creative": "1636344585187080",
+   "ad": "120257806851780583"
+  },
+  "10a-smallbiz-calc": {
+   "creative": "1208907745030138",
+   "ad": "120257806852160583"
+  },
+  "10b-smallbiz-receipt": {
+   "creative": "1884295459390110",
+   "ad": "120257806852580583"
+  },
+  "10c-smallbiz-versus": {
+   "creative": "1188642930484335",
+   "ad": "120257806853000583"
+  }
+ },
+ "campaign": "120257806798120583"
+}
