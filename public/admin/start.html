@@ -22,6 +22,27 @@
 .st .r{text-align:right;font-variant-numeric:tabular-nums}
 .st .r small{color:var(--muted)}
 @media (max-width:700px){.lanes{grid-template-columns:1fr}.st{grid-template-columns:120px minmax(0,1fr) 90px}}
+.op{border:2px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px;background:var(--surface)}
+.op h2{margin:0 0 2px;font:800 18px var(--display)}
+.op .one{margin:12px 0 14px;padding:14px 16px;border-radius:12px;background:var(--surface-2);border-left:6px solid var(--muted)}
+.op .one.good{border-left-color:var(--good)}.op .one.warning{border-left-color:var(--warning)}.op .one.serious{border-left-color:var(--serious)}.op .one.critical{border-left-color:var(--critical)}
+.op .one b{display:block;font:800 17px var(--display);margin-bottom:4px}
+.op .one p{margin:4px 0 0;color:var(--text-2)}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .k{font:600 12px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font:800 26px/1.15 var(--display);margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .t{font-size:12px;margin-top:2px}
+.kpi.good{border-color:var(--good)}.kpi.bad{border-color:var(--critical)}
+.kpi.good .t{color:var(--good)}.kpi.bad .t{color:var(--critical)}.kpi .t{color:var(--text-2)}
+.chain{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px;font-size:12.5px}
+.chain span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-variant-numeric:tabular-nums}
+.chain span.ok{border-color:var(--good)}.chain span.low{border-color:var(--critical);font-weight:700}
+.dec{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.dec h3{margin:0 0 6px;font:700 14px var(--display)}
+.dec ol{margin:0;padding-left:18px;font-size:13.5px}.dec li{margin:6px 0}
+.dec li small{display:block;color:var(--muted)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dec{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -59,6 +80,7 @@
 
 <main class="main" id="app" hidden>
   <div id="warnings"></div>
+  <section class="op" id="op" aria-live="polite"></section>
   <div class="card verdict" id="verdict"></div>
   <div class="tiles" id="tiles"></div>
 
@@ -142,6 +164,8 @@
       ['$199 Design', pct(ratio(designs, signups)), designs + ' bought'],
       ['Net revenue · ROAS', usd(rev, 2), isFinite(roas) ? 'ROAS ' + roas.toFixed(2) + 'x on day one' : 'No spend yet']
     ];
+    renderOperator({ d: d, spend: spend, clicks: clicks, imp: (meta.adsets || []).filter(function (r) { return FRONT.test(r.campaign_name); }).reduce(function (a, r) { return a + (r.impressions || 0); }, 0),
+      vis: vis, cs: cs, signups: signups, bumps: bumps, setups: setups, designs: designs, rev: rev, errs: L('ads', 'start', 'payment_errors') });
     $('tiles').innerHTML = tiles.map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join('');
 
     var rows = [
@@ -182,6 +206,74 @@
     var daily = s.daily || [];
     $('daily').innerHTML = '<table><thead><tr><th>Day</th><th class="n">Visitors</th><th class="n">$1 signups</th><th class="n">Net revenue</th></tr></thead><tbody>' +
       daily.slice().reverse().map(function (r) { return '<tr><td>' + r.day + '</td><td class="n">' + r.visitors + '</td><td class="n">' + r.signups + '</td><td class="n">' + usd(r.net_cents / 100, 2) + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+
+  // ---------- Operator: the few numbers that decide whether to scale, and the one constraint ----------
+  // Targets (the owner's): cost per click $2 or less, cost per $1 signup $10 or less, 10-20 signups a day.
+  var T = { cpc: 2, cpcKill: 5, cps: 10, perDayLow: 10, perDayHigh: 20 };
+  function renderOperator(x) {
+    var nd = Math.max(1, Math.round((new Date(x.d.until + 'T00:00:00Z') - new Date(x.d.since + 'T00:00:00Z')) / 864e5) + 1);
+    var cpc = ratio(x.spend, x.clicks), cps = ratio(x.spend, x.signups), vps = ratio(x.rev, x.signups), pay = ratio(vps, cps), perDay = x.signups / nd;
+    var clickToSignup = ratio(x.signups, x.clicks);
+    var k = function (label, val, ok, target) { return '<div class="kpi ' + (ok === null ? '' : ok ? 'good' : 'bad') + '"><div class="k">' + label + '</div><div class="v">' + val + '</div><div class="t">' + esc(target) + '</div></div>'; };
+    var kpis = [
+      k('Cost per $1 signup', isFinite(cps) ? usd(cps, 2) : '–', isFinite(cps) ? cps <= T.cps : (x.spend >= 30 ? false : null), 'Target $' + T.cps + ' or less'),
+      k('Value per signup', isFinite(vps) ? usd(vps, 2) : '–', null, 'Day one: $1 + bump + upsells'),
+      k('Payback', isFinite(pay) ? pay.toFixed(2) + 'x' : '–', isFinite(pay) ? pay >= 1 : null, '1.0x = each signup pays its ad cost on day one'),
+      k('Signups per day', perDay.toFixed(1), x.signups ? perDay >= T.perDayLow : (x.spend >= 30 ? false : null), 'Goal ' + T.perDayLow + '–' + T.perDayHigh + ' a day'),
+      k('Cost per click', isFinite(cpc) ? usd(cpc, 2) : '–', isFinite(cpc) ? cpc <= T.cpc : null, 'Target $' + T.cpc + ' or less')
+    ].join('');
+
+    // The chain from ad to money. Each link has a healthy floor; the weakest one is the constraint.
+    var links = [
+      { id: 'ctr', label: 'See ad → click', v: ratio(x.clicks, x.imp), floor: 0.01, n: x.imp, min: 1000 },
+      { id: 'land', label: 'Click → page loads', v: ratio(x.vis, x.clicks), floor: 0.7, n: x.clicks, min: 30 },
+      { id: 'form', label: 'Page → opens form', v: ratio(x.cs, x.vis), floor: 0.15, n: x.vis, min: 30 },
+      { id: 'close', label: 'Form → $1 signup', v: ratio(x.signups, x.cs), floor: 0.25, n: x.cs, min: 10 },
+      { id: 'bump', label: 'Signup → $47 bump', v: ratio(x.bumps, x.signups), floor: 0.15, n: x.signups, min: 10 }
+    ];
+    var chain = links.map(function (l) { var judged = l.n >= l.min && isFinite(l.v); l.ratio = judged ? l.v / l.floor : NaN;
+      return '<span class="' + (!judged ? '' : l.v >= l.floor ? 'ok' : 'low') + '">' + esc(l.label) + ' ' + (isFinite(l.v) ? pct(l.v) : '–') + (judged ? '' : ' (too few)') + '</span>'; }).join('');
+    var weak = links.filter(function (l) { return isFinite(l.ratio) && l.ratio < 1; }).sort(function (a, b) { return a.ratio - b.ratio; })[0];
+
+    // The one thing: price of traffic first, then the weakest link, then scale.
+    var ONE = {
+      ctr: ['Creative', 'People see the ads and scroll past. The hook is not stopping the right seller.', 'Operator: keeps cutting ads over $5 a click and writes new hooks from the cheapest ads. Owners: nothing yet.'],
+      land: ['Page speed or accidental clicks', 'Many clicks never become a page view. Either the page is slow inside the Facebook app or the clicks are accidental.', 'Operator: checks page speed in the in-app browser. Owners: nothing yet.'],
+      form: ['The offer, as seen on the page', 'Visitors arrive but do not open the signup form. The first screen does not make $1 feel like an obvious yes for this seller.', 'Owners decide: is "$1 for 12 months, then $39.99" what this seller wants, or do they need proof it works for someone like them first (a real store, a real result)?'],
+      close: ['Checkout trust', 'People open the form and leave before paying $1. That is a trust or friction problem, not price.', 'Operator: proposes the shorter checkout already built (waiting on your yes). Owners: decide on a visible guarantee and a real face on the page.'],
+      bump: ['The back end', 'Signups come in but almost nobody takes the $47 Blueprint. The $1 front end cannot pay for ads without it.', 'Owners decide: is the $47 Blueprint the right first upgrade for a $1 buyer, or should it be something they need in week one (setup help, a done-for-you listing)?']
+    };
+    var one;
+    if (x.spend < 30) one = ['neutral', 'Too early to call', 'Under $30 spent in this range. Pick a longer range or wait a day.', ''];
+    else if (isFinite(cpc) && cpc > T.cpcKill) one = ['critical', 'The constraint: traffic is too expensive', 'Clicks cost ' + usd(cpc, 2) + ', more than the $' + T.cpcKill + ' kill line. Nothing downstream can make money at this price.', ONE.ctr[2]];
+    else if (weak) one = [weak.ratio < 0.5 ? 'critical' : 'serious', 'The constraint: ' + ONE[weak.id][0], ONE[weak.id][1] + ' (' + weak.label + ': ' + pct(weak.v) + ', healthy is ' + pct(weak.floor) + ' or more.)', ONE[weak.id][2]];
+    else if (isFinite(pay) && pay >= 1 && cps <= T.cps) one = ['good', 'Scale: every link is healthy and signups pay for themselves', 'Each signup costs ' + usd(cps, 2) + ' and returns ' + usd(vps, 2) + ' on day one.', 'Owners decide: raise the budget about 20% a day while cost per signup stays under $' + T.cps + '. The operator never raises spend without your yes.'];
+    else if (isFinite(cpc) && cpc > T.cpc) one = ['warning', 'The constraint: clicks are still above $' + T.cpc, 'Clicks cost ' + usd(cpc, 2) + '. The funnel links look healthy, so cheaper clicks are the fastest lever.', ONE.ctr[2]];
+    else one = ['warning', 'Hold and collect data', 'No single link is clearly broken yet.', 'Operator: keeps cutting losers. Owners: nothing yet.'];
+
+    // Ranked actions from ad sets in this range.
+    var sets = (x.d.meta.adsets || []).filter(function (r) { return FRONT.test(r.campaign_name); });
+    var site = {}; ((x.d.start || {}).keys || []).filter(function (q) { return q.kind === 'adset'; }).forEach(function (q) { site[q.id] = q; });
+    var auto = [], owner = [];
+    sets.forEach(function (r) {
+      var c = ratio(r.spend, r.link_clicks), su = (site[r.id] || {}).signups || 0, name = r.name.replace(/\s*\|\s*US.*$/, '');
+      if (r.status && r.status !== 'ACTIVE') return;
+      if (r.spend > 15 && (!r.link_clicks || c > T.cpcKill)) auto.push([r.spend, 'Pause ' + name, usd(r.spend, 2) + ' spent, ' + (r.link_clicks ? usd(c, 2) + ' a click' : 'no clicks') + '. Over the $' + T.cpcKill + ' line.']);
+      else if (r.spend > 30 && !su) auto.push([r.spend, 'Watch ' + name, usd(r.spend, 2) + ' spent and no $1 signup yet. Paused at $40 with none.']);
+      else if (su && ratio(r.spend, su) <= T.cps) owner.push([su, 'Scale ' + name, su + ' signups at ' + usd(ratio(r.spend, su), 2) + ' each. Candidate for more budget.']);
+    });
+    auto.sort(function (a, b) { return b[0] - a[0]; }); owner.sort(function (a, b) { return b[0] - a[0]; });
+    if (one[3] && one[3].indexOf('Owners decide') >= 0) owner.unshift([0, one[1].replace('The constraint: ', 'Decide: '), one[3].replace(/^.*Owners decide: /, '')]);
+    var li = function (arr, none) { return arr.length ? '<ol>' + arr.slice(0, 4).map(function (a) { return '<li>' + esc(a[1]) + '<small>' + esc(a[2]) + '</small></li>'; }).join('') + '</ol>' : '<p class="note" style="margin:0">' + none + '</p>'; };
+
+    $('op').innerHTML = '<h2>Operator · ' + nd + ' day' + (nd === 1 ? '' : 's') + ' · ' + usd(x.spend) + ' spent</h2>' +
+      '<p class="sub" style="margin:0">Five numbers decide whether this scales. The operator acts on ads every 2 hours; anything that spends more or changes the offer waits for an owner.</p>' +
+      '<div class="one ' + one[0] + '"><b>' + esc(one[1]) + '</b><p>' + esc(one[2]) + '</p>' + (one[3] ? '<p><strong>Next:</strong> ' + esc(one[3]) + '</p>' : '') + '</div>' +
+      '<div class="kpis">' + kpis + '</div>' +
+      '<div class="chain" aria-label="Ad to money, link by link">' + chain + '</div>' +
+      '<div class="dec"><div><h3>The operator does (no approval needed)</h3>' + li(auto, 'Nothing to cut in this range.') + '</div>' +
+      '<div><h3>Owners decide</h3>' + li(owner, 'Nothing waiting on you in this range.') + '</div></div>';
   }
 
   function renderKeys() {
