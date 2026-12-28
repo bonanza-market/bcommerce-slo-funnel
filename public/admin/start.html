@@ -42,6 +42,8 @@
 .dec h3{margin:0 0 6px;font:700 14px var(--display)}
 .dec ol{margin:0;padding-left:18px;font-size:13.5px}.dec li{margin:6px 0}
 .dec li small{display:block;color:var(--muted)}
+.dec .opbtn{display:inline-block;margin-top:6px;font:700 12.5px var(--body);padding:6px 14px;cursor:pointer;color:var(--text);background:var(--surface-2);border:1px solid var(--text-2);border-radius:999px}
+.dec .opbtn:hover{background:var(--surface)}.dec .opbtn:disabled{opacity:.6;cursor:default}
 @media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dec{grid-template-columns:1fr}}
 </style>
 </head>
@@ -121,8 +123,8 @@
   'use strict';
   var C = window.CC, $ = C.$, usd = C.usd, pct = C.pct, ratio = C.ratio, esc = C.esc, badge = C.badge;
   var FRONT = /\$1 front end/i;          // the /start campaigns' names
-  var level = 'campaign', last = null;
-  C.boot(render);
+  var level = 'campaign', last = null, BTN = {};
+  var API = C.boot(render);
 
   function render(d) {
     last = d;
@@ -252,20 +254,30 @@
     else if (isFinite(cpc) && cpc > T.cpc) one = ['warning', 'The constraint: clicks are still above $' + T.cpc, 'Clicks cost ' + usd(cpc, 2) + '. The funnel links look healthy, so cheaper clicks are the fastest lever.', ONE.ctr[2]];
     else one = ['warning', 'Hold and collect data', 'No single link is clearly broken yet.', 'Operator: keeps cutting losers. Owners: nothing yet.'];
 
-    // Ranked actions from ad sets in this range.
+    // Ranked actions from ad sets in this range. Each one carries the button that does it.
     var sets = (x.d.meta.adsets || []).filter(function (r) { return FRONT.test(r.campaign_name); });
     var site = {}; ((x.d.start || {}).keys || []).filter(function (q) { return q.kind === 'adset'; }).forEach(function (q) { site[q.id] = q; });
     var auto = [], owner = [];
     sets.forEach(function (r) {
       var c = ratio(r.spend, r.link_clicks), su = (site[r.id] || {}).signups || 0, name = r.name.replace(/\s*\|\s*US.*$/, '');
       if (r.status && r.status !== 'ACTIVE') return;
-      if (r.spend > 15 && (!r.link_clicks || c > T.cpcKill)) auto.push([r.spend, 'Pause ' + name, usd(r.spend, 2) + ' spent, ' + (r.link_clicks ? usd(c, 2) + ' a click' : 'no clicks') + '. Over the $' + T.cpcKill + ' line.']);
-      else if (r.spend > 30 && !su) auto.push([r.spend, 'Watch ' + name, usd(r.spend, 2) + ' spent and no $1 signup yet. Paused at $40 with none.']);
-      else if (su && ratio(r.spend, su) <= T.cps) owner.push([su, 'Scale ' + name, su + ' signups at ' + usd(ratio(r.spend, su), 2) + ' each. Candidate for more budget.']);
+      if (r.spend > 15 && (!r.link_clicks || c > T.cpcKill)) auto.push({ s: r.spend, t: 'Pause ' + name, why: usd(r.spend, 2) + ' spent, ' + (r.link_clicks ? usd(c, 2) + ' a click' : 'no clicks') + '. Over the $' + T.cpcKill + ' line.', btn: { label: 'Pause now', id: r.id, action: 'pause' } });
+      else if (r.spend > 30 && !su) auto.push({ s: r.spend, t: 'Watch ' + name, why: usd(r.spend, 2) + ' spent and no $1 signup yet. The operator pauses it at $40 with none.', btn: { label: 'Pause now', id: r.id, action: 'pause' } });
+      else if (su && ratio(r.spend, su) <= T.cps) owner.push({ s: su, t: 'Scale ' + name, why: su + ' signups at ' + usd(ratio(r.spend, su), 2) + ' each. Raising the campaign budget sends more money to it.' });
     });
-    auto.sort(function (a, b) { return b[0] - a[0]; }); owner.sort(function (a, b) { return b[0] - a[0]; });
-    if (one[3] && one[3].indexOf('Owners decide') >= 0) owner.unshift([0, one[1].replace('The constraint: ', 'Decide: '), one[3].replace(/^.*Owners decide: /, '')]);
-    var li = function (arr, none) { return arr.length ? '<ol>' + arr.slice(0, 4).map(function (a) { return '<li>' + esc(a[1]) + '<small>' + esc(a[2]) + '</small></li>'; }).join('') + '</ol>' : '<p class="note" style="margin:0">' + none + '</p>'; };
+    auto.sort(function (a, b) { return b.s - a.s; }); owner.sort(function (a, b) { return b.s - a.s; });
+    var live = (x.d.meta.campaigns || []).filter(function (c) { return FRONT.test(c.name) && c.status === 'ACTIVE'; }).sort(function (a, b) { return b.spend - a.spend; })[0];
+    var short = function (n) { return String(n).replace(/^Bcommerce SLO \| \$1 front end \| /i, '').replace(/ \| .*$/, ''); };
+    if (live && one[0] === 'good') owner.unshift({ s: 0, t: 'Raise the budget of ' + short(live.name) + ' by 20%', why: one[2] + ' Raise again tomorrow only if cost per signup stays under $' + T.cps + '.', btn: { label: 'Raise budget 20%', id: live.id, action: 'budget', percent: 20, confirm: true } });
+    if (live && one[0] === 'critical' && isFinite(cps) && cps > 3 * T.cps && x.spend > 150) owner.unshift({ s: 0, t: 'Cut the budget of ' + short(live.name) + ' by 30%', why: 'Each signup costs ' + usd(cps, 2) + ', more than 3x the $' + T.cps + ' target. Spend less while the constraint is fixed.', btn: { label: 'Cut budget 30%', id: live.id, action: 'budget', percent: -30, confirm: true } });
+    if (one[3] && one[3].indexOf('Owners decide') >= 0) owner.push({ s: 0, t: one[1].replace('The constraint: ', 'Decide: '), why: one[3].replace(/^.*Owners decide: /, ''), ask: one[1] + '. ' + one[2] });
+    if (weak && (weak.id === 'ctr' || weak.id === 'close') || (one[1].indexOf('traffic') >= 0)) owner.push({ s: 0, t: 'Have Claude work on it', why: 'Copies a request with today\'s numbers. Paste it into the Claude session that runs these ads.', ask: one[1] + '. ' + one[2] });
+    BTN = {};
+    var li = function (arr, none) { return arr.length ? '<ol>' + arr.slice(0, 5).map(function (a, i) {
+      var b = '';
+      if (a.btn) { var k = 'b' + Math.random().toString(36).slice(2, 8); BTN[k] = { btn: a.btn, why: a.t + '. ' + a.why }; b = '<button class="chip opbtn" data-k="' + k + '">' + esc(a.btn.label) + '</button>'; }
+      else if (a.ask) { var q = 'q' + Math.random().toString(36).slice(2, 8); BTN[q] = { ask: 'Operator panel (' + x.d.since + ' to ' + x.d.until + ', ' + usd(x.spend) + ' spent, cost per click ' + (isFinite(cpc) ? usd(cpc, 2) : '–') + ', ' + x.signups + ' signups): ' + a.ask + ' Work on this constraint and show me before anything goes live.' }; b = '<button class="chip opbtn" data-k="' + q + '">Copy request for Claude</button>'; }
+      return '<li>' + esc(a.t) + '<small>' + esc(a.why) + '</small>' + b + '</li>'; }).join('') + '</ol>' : '<p class="note" style="margin:0">' + none + '</p>'; };
 
     $('op').innerHTML = '<h2>Operator · ' + nd + ' day' + (nd === 1 ? '' : 's') + ' · ' + usd(x.spend) + ' spent</h2>' +
       '<p class="sub" style="margin:0">Five numbers decide whether this scales. The operator acts on ads every 2 hours; anything that spends more or changes the offer waits for an owner.</p>' +
@@ -303,6 +315,23 @@
       document.querySelectorAll('[data-level]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       renderKeys();
     });
+  });
+// Operator buttons: confirm, act on Meta through /api/admin/metrics (POST), log it, reload.
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('.opbtn'); if (!el) return;
+    var it = BTN[el.dataset.k]; if (!it) return;
+    if (it.ask) {
+      (navigator.clipboard ? navigator.clipboard.writeText(it.ask) : Promise.reject()).then(function () { el.textContent = 'Copied ✓'; }, function () { window.prompt('Copy this request:', it.ask); });
+      return;
+    }
+    var b = it.btn;
+    var msg = b.action === 'budget' ? (b.percent > 0 ? 'Raise' : 'Cut') + ' this campaign\'s daily budget by ' + Math.abs(b.percent) + '%?\n\nReason: ' + it.why : 'Pause it now?\n\nReason: ' + it.why;
+    if (!window.confirm(msg)) return;
+    el.disabled = true; el.textContent = 'Working…';
+    fetch('/api/admin/metrics', { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-key': API.key() }, body: JSON.stringify({ id: b.id, action: b.action, percent: b.percent, why: it.why }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); })
+      .then(function (j) { el.textContent = 'Done ✓'; el.title = j.change; setTimeout(function () { API.reload(); }, 1500); })
+      .catch(function (err) { el.disabled = false; el.textContent = 'Failed'; window.alert('Could not do it: ' + err.message); });
   });
 })();
 </script>

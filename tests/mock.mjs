@@ -1,6 +1,8 @@
 // In-memory fakes for Stripe, Supabase PostgREST, Meta CAPI and the GHL webhook,
 // installed by replacing globalThis.fetch. Only the calls the app makes are implemented.
-export const calls = { stripe: [], capi: [], ghl: [] };
+export const calls = { stripe: [], capi: [], ghl: [], metaWrites: [] };
+// Meta objects the Operator panel buttons can act on (id -> object as the Graph API returns it).
+export const metaObjects = {};
 export const ghlState = { fail: false };
 export const db = { events: [], customers: [], orders: [], subscriptions: [], bookings: [], webhook_events: [], ghl_log: [], cro_changes: [] };
 const demo = process.env.DEMO ? await import('./demo.mjs') : null;
@@ -154,6 +156,9 @@ globalThis.fetch = async (input, init = {}) => {
     return stripe(method, url.pathname.replace('/v1', ''), form, init.headers?.['idempotency-key']);
   }
   if (url.host === 'db.test') return postgrest(method, url, init.body ? JSON.parse(init.body) : undefined, init.headers?.prefer);
+  const objId = url.host === 'graph.facebook.com' && (url.pathname.match(/^\/v[\d.]+\/(\d+)$/) || [])[1];
+  if (objId && method === 'GET') return metaObjects[objId] ? res(200, metaObjects[objId]) : res(400, { error: { message: 'Unknown object' } });
+  if (objId && method === 'POST') { const f = Object.fromEntries(new URLSearchParams(init.body)); delete f.access_token; calls.metaWrites.push({ id: objId, ...f }); return res(200, { success: true }); }
   if (url.host === 'graph.facebook.com' && method === 'GET') {
     const a = graphAnalysis(url); if (a) return res(200, { data: a });
     if (url.pathname.endsWith('/ads')) return res(200, { data: demo ? demo.adStatuses : [] });

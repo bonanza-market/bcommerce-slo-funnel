@@ -223,3 +223,38 @@ export async function adNames(adId) {
     return { ad: d.name || null, adset: d.adset?.name || null, campaign: d.campaign?.name || null };
   } catch { return null; }
 }
+
+// Owner-clicked actions from the dashboard's Operator panel: pause or resume an ad / ad set,
+// or change a campaign's daily budget by a percentage. Only objects inside campaigns that match
+// META_ACTION_MATCH (default "$1 front end") can be touched. Needs a token with ads_management.
+export async function metaAction({ id, action, percent }) {
+  const token = env('META_ADS_TOKEN', { required: false });
+  if (!token) throw new Error('META_ADS_TOKEN is not set');
+  const match = (env('META_ACTION_MATCH', { required: false }) || '$1 front end').toLowerCase();
+  const call = async (path, params, method = 'GET') => {
+    const u = new URL(`${GRAPH}/${path}`);
+    const body = new URLSearchParams({ ...params, access_token: token });
+    const res = await withTimeout(method === 'GET' ? fetch(`${u}?${body}`) : fetch(u.toString(), { method, body: body.toString(), headers: { "content-type": "application/x-www-form-urlencoded" } }), 10_000);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    return data;
+  };
+  const obj = await call(id, { fields: 'id,name,effective_status,daily_budget,campaign{name,daily_budget}' });
+  const campaignName = obj.campaign?.name || obj.name || '';
+  if (!campaignName.toLowerCase().includes(match)) throw new Error('That object is not in a "' + match + '" campaign');
+  if (action === 'pause' || action === 'resume') {
+    await call(id, { status: action === 'pause' ? 'PAUSED' : 'ACTIVE' }, 'POST');
+    return { id, name: obj.name, change: (action === 'pause' ? 'Paused ' : 'Turned on ') + obj.name, before: obj.effective_status };
+  }
+  if (action === 'budget') {
+    const p = Number(percent);
+    if (!(p >= -50 && p <= 30 && p !== 0)) throw new Error('Budget change must be between -50% and +30%');
+    if (obj.campaign) throw new Error('Budgets are changed on the campaign');
+    const cur = Number(obj.daily_budget || 0);
+    if (!cur) throw new Error('This campaign has no daily budget to change');
+    const next = Math.round(cur * (1 + p / 100) / 100) * 100;
+    await call(id, { daily_budget: String(next) }, 'POST');
+    return { id, name: obj.name, change: `Daily budget ${obj.name}: $${cur / 100} → $${next / 100}`, before: cur, after: next };
+  }
+  throw new Error('Unknown action');
+}

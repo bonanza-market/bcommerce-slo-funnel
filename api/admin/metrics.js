@@ -1,9 +1,9 @@
 // CEO dashboard data: funnel numbers from Supabase + ad spend from Meta, for one date range
 // (dates are America/Los_Angeles, the ad account's timezone).
-import { env, json, handler, HttpError } from '../_lib/util.js';
+import { env, json, handler, readJson, str, HttpError } from '../_lib/util.js';
 import { requireAdmin } from '../_lib/admin.js';
-import { rpc } from '../_lib/db.js';
-import { metaInsights } from '../_lib/meta.js';
+import { rpc, insert } from '../_lib/db.js';
+import { metaInsights, metaAction } from '../_lib/meta.js';
 import { renewalCents } from '../_lib/offers.js';
 
 const TZ = 'America/Los_Angeles';
@@ -48,4 +48,20 @@ export const GET = handler(async (request) => {
   ]);
   if (!funnel.people) funnel.people = await rpc('funnel_people', { p_from: range.p_from, p_to: range.p_to, p_limit: 500, p_live: range.p_live, p_source: source });
   return json({ since, until, source: src, timezone: TZ, funnel, meta, cc, start, renewalCents: renewalCents(), testMode: !liveMode() });
+});
+
+// Operator panel buttons: the owner clicks, this acts on Meta, and the change is written to the
+// change log (cro_changes) with the reason shown on the panel, so every action can be reviewed later.
+export const POST = handler(async (request) => {
+  requireAdmin(request);
+  const b = await readJson(request);
+  const id = str(b.id, 40), action = str(b.action, 20), why = str(b.why, 1000) || '';
+  if (!/^\d{6,25}$/.test(id || '')) throw new HttpError(400, 'Bad id');
+  if (!['pause', 'resume', 'budget'].includes(action)) throw new HttpError(400, 'Unknown action');
+  let done;
+  try { done = await metaAction({ id, action, percent: b.percent }); }
+  catch (e) { throw new HttpError(400, e.message); }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  await insert('cro_changes', [{ live_on: today, page: 'Meta ads', change: done.change.slice(0, 1000), why: ('Operator panel: ' + why).slice(0, 1000) }]).catch(() => null);
+  return json({ ok: true, ...done });
 });
